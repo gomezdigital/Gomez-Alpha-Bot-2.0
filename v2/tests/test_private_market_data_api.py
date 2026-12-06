@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from backend.gomez_alpha.config import Settings
 from backend.gomez_alpha.market_data import Candle, CandleBatch
+from backend.gomez_alpha.twelve_data import ProviderError
 from backend.gomez_alpha.app import create_server
 
 
@@ -72,6 +73,20 @@ class PrivateMarketDataApiTests(unittest.TestCase):
         self.assertEqual(payload["instrument"], "EURUSD")
         self.assertTrue(payload["candles"][0]["is_closed"])
         fetch.assert_called_once_with("M15", outputsize=1)
+
+    def test_provider_error_details_are_not_exposed(self):
+        secret_detail = "upstream failure containing sensitive provider diagnostics"
+        with patch(
+            "backend.gomez_alpha.app.fetch_candles",
+            side_effect=ProviderError(secret_detail),
+        ):
+            status, payload = self.request(
+                "/api/v1/private/market-data?timeframe=M15&limit=1",
+                token="test-admin-token",
+            )
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "market_data_unavailable"})
+        self.assertNotIn(secret_detail, json.dumps(payload))
 
 
 if __name__ == "__main__":
