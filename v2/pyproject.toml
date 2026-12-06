@@ -1,0 +1,9 @@
+[project]
+name = "gomez-alpha-bot-v2"
+version = "2.0.0"
+description = "Foundation for Gomez Alpha Bot 2.0 cognitive Forex intelligence"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
