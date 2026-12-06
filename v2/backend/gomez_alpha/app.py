@@ -87,8 +87,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         try:
             batch = fetch_candles(timeframe, outputsize=limit)
-        except ProviderError as exc:
-            self._send_json(503, {"error": "market_data_unavailable", "detail": str(exc)})
+        except ProviderError:
+            # Never return upstream provider messages to API clients.
+            self._send_json(503, {"error": "market_data_unavailable"})
             return
         self._send_json(200, {
             "status": "connected", "source": batch.source, "instrument": batch.instrument,
