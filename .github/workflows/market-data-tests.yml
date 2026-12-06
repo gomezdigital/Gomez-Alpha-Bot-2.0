@@ -2,7 +2,9 @@ name: Market data integrity tests
 
 on:
   push:
-    branches: [milestone-1-market-data-foundation]
+    branches:
+      - milestone-1-market-data-foundation
+      - milestone-2-protected-market-data-api
   pull_request:
     branches: [main]
 
