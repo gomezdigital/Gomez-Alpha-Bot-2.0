@@ -62,6 +62,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         request = urlsplit(self.path)
         path = request.path
+        if path == "/collect":
+            self._collection_console()
+            return
         if path == "/api/v1/health":
             self._send_json(200, {"status": "ok", "service": "dashboard-api",
                                   "mode": "RESEARCH_ONLY", "execution_enabled": False})
@@ -90,6 +93,33 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json(500, {"error": "dashboard_asset_unavailable"})
             return
         self._send(200, body, content_type)
+
+
+    def _collection_console(self) -> None:
+        page = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Gomez Alpha | Private Data Collection</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1118;color:#f3f0e8;font:16px system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
+main{width:min(100%,520px);background:#121d28;border:1px solid #344352;border-radius:18px;padding:24px;box-shadow:0 20px 70px #0008}h1{font-size:25px;margin:5px 0 8px}.eyebrow{color:#d8ad55;font-size:12px;letter-spacing:2px;font-weight:700}.muted{color:#aab7c4;line-height:1.5}label{display:block;margin:18px 0 7px;font-weight:600}input,select,button{width:100%;padding:13px;border-radius:10px;border:1px solid #46596b;background:#0b1118;color:#fff;font:inherit}button{margin-top:18px;background:#d8ad55;color:#16120a;border:0;font-weight:800;cursor:pointer}button:disabled{opacity:.55}#result{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1118;border-radius:10px;padding:12px;margin-top:16px;min-height:48px}.warning{font-size:13px;color:#e5c982}
+</style></head><body><main><div class="eyebrow">GOMEZ ALPHA BOT 2.0</div><h1>Private data collection</h1>
+<p class="muted">Fetch closed EUR/USD candles from Twelve Data and store them in the private Supabase database.</p>
+<label for="token">Private admin token</label><input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter your Render GOMEZ_ADMIN_TOKEN">
+<label for="tf">Timeframe</label><select id="tf"><option>M15</option><option>H1</option><option>H4</option></select>
+<label for="limit">Maximum candles</label><select id="limit"><option>25</option><option>50</option><option selected>100</option></select>
+<button id="run">Collect and save candles</button><div id="result" role="status" aria-live="polite">Ready. No data has been collected yet.</div>
+<p class="warning">Security: use this only over HTTPS. The token is held temporarily in this page's memory, sent in an Authorization header, and cleared after the request. It is not saved in local storage.</p>
+</main><script>
+const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result");
+button.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){result.textContent="Enter your private token first.";return}
+button.disabled=true;result.textContent="Requesting live candles and saving to Supabase…";
+try{const response=await fetch("/api/v1/private/collect?timeframe="+encodeURIComponent(document.getElementById("tf").value)+"&limit="+encodeURIComponent(document.getElementById("limit").value),{method:"POST",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
+let data={};try{data=await response.json()}catch{};result.textContent=response.ok?JSON.stringify(data,null,2):"Request failed ("+response.status+"): "+(data.error||"unknown_error");
+}catch(e){result.textContent="Network error. Check connection and try again."}
+finally{token.value="";button.disabled=false}
+});
+</script></body></html>"""
+        self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def do_POST(self) -> None:
         request = urlsplit(self.path)
