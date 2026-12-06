@@ -1,0 +1,25 @@
+name: Market data integrity tests
+
+on:
+  push:
+    branches: [milestone-1-market-data-foundation]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend and tests
+        working-directory: v2
+        run: python -m compileall -q backend tests
+      - name: Run all tests
+        working-directory: v2
+        run: python -m unittest discover -s tests -v
