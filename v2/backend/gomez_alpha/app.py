@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .config import Settings
 from .models import build_overview
+from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
 
 DASHBOARD_DIR = Path(__file__).resolve().parents[2] / "dashboard"
@@ -29,6 +30,34 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _send_json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         self._send(status, body, "application/json; charset=utf-8")
+
+    def _authorized(self) -> bool:
+        expected = os.environ.get("GOMEZ_ADMIN_TOKEN", "")
+        supplied = self.headers.get("Authorization", "")
+        if not expected:
+            self._send_json(503, {"error": "private_api_not_configured"})
+            return False
+        if not supplied.startswith("Bearer ") or not hmac.compare_digest(supplied[7:], expected):
+            self._send_json(401, {"error": "unauthorized"})
+            return False
+        return True
+
+    def _collection_params(self, raw_query: str):
+        query = parse_qs(raw_query, keep_blank_values=True)
+        timeframe = query.get("timeframe", ["M15"])[0].upper()
+        raw_limit = query.get("limit", ["100"])[0]
+        if timeframe not in {"M15", "H1", "H4"}:
+            self._send_json(400, {"error": "unsupported_timeframe"})
+            return None
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return None
+        if not 1 <= limit <= 100:
+            self._send_json(400, {"error": "limit_out_of_range", "maximum": 100})
+            return None
+        return timeframe, limit
 
     def do_GET(self) -> None:
         request = urlsplit(self.path)
@@ -62,33 +91,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self._send(200, body, content_type)
 
-    def _private_market_data(self, raw_query: str) -> None:
-        expected = os.environ.get("GOMEZ_ADMIN_TOKEN", "")
-        supplied = self.headers.get("Authorization", "")
-        if not expected:
-            self._send_json(503, {"error": "private_market_data_not_configured"})
+    def do_POST(self) -> None:
+        request = urlsplit(self.path)
+        if request.path != "/api/v1/private/collect":
+            self._send_json(404, {"error": "not_found"})
             return
-        if not supplied.startswith("Bearer ") or not hmac.compare_digest(supplied[7:], expected):
-            self._send_json(401, {"error": "unauthorized"})
+        if not self._authorized():
             return
-        query = parse_qs(raw_query, keep_blank_values=True)
-        timeframe = query.get("timeframe", ["M15"])[0].upper()
-        raw_limit = query.get("limit", ["100"])[0]
-        if timeframe not in {"M15", "H1", "H4"}:
-            self._send_json(400, {"error": "unsupported_timeframe"})
+        params = self._collection_params(request.query)
+        if params is None:
             return
-        try:
-            limit = int(raw_limit)
-        except ValueError:
-            self._send_json(400, {"error": "limit_must_be_integer"})
-            return
-        if not 1 <= limit <= 100:
-            self._send_json(400, {"error": "limit_out_of_range", "maximum": 100})
-            return
+        timeframe, limit = params
         try:
             batch = fetch_candles(timeframe, outputsize=limit)
         except ProviderError:
-            # Never return upstream provider messages to API clients.
+            self._send_json(503, {"error": "market_data_unavailable"})
+            return
+        try:
+            result = persist_batch(batch)
+        except StorageError:
+            self._send_json(503, {"error": "market_data_storage_unavailable"})
+            return
+        self._send_json(200, result)
+
+    def _private_market_data(self, raw_query: str) -> None:
+        if not self._authorized():
+            return
+        params = self._collection_params(raw_query)
+        if params is None:
+            return
+        timeframe, limit = params
+        try:
+            batch = fetch_candles(timeframe, outputsize=limit)
+        except ProviderError:
             self._send_json(503, {"error": "market_data_unavailable"})
             return
         self._send_json(200, {
@@ -121,7 +156,7 @@ def main() -> None:
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopping dashboard.")
+        print("\\nStopping dashboard.")
     finally:
         server.server_close()
 
