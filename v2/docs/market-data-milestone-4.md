@@ -2,7 +2,7 @@
 
 ## Architecture
 
-Render runs the private Python API. A protected POST request fetches completed EURUSD candles from Twelve Data and sends normalized OHLC data to the Supabase Edge Function `ingest-market-data`. The function authenticates a dedicated shared secret, validates the batch again, and writes to the private `market_data` schema using the server-side Supabase service role key.
+Render runs the private Python API. A protected POST request fetches completed EURUSD candles from Twelve Data and sends normalized OHLC data to the Supabase Edge Function `ingest-market-data`. The function authenticates a dedicated shared secret, validates the batch again, and writes directly to the private `market_data` schema over the project's server-side Postgres connection. The schema remains unexposed to the Data API.
 
 The service-role key remains inside Supabase Edge Functions. The shared ingestion token is never committed to GitHub or sent to the browser. The existing Render `GOMEZ_ADMIN_TOKEN` is reused as the caller token; configure the same value as `GOMEZ_INGEST_TOKEN` in Supabase Edge Function secrets.
 
