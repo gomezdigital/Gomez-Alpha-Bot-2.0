@@ -1,0 +1,29 @@
+name: Gomez Alpha Bot 2.0 foundation checks
+
+on:
+  push:
+    branches: [main, v2-foundation]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v2
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: python -m compileall -q backend tests
+      - name: Run foundation tests
+        run: python -m unittest discover -s tests -v
