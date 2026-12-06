@@ -29,15 +29,18 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        raw_port = os.environ.get("GOMEZ_DASHBOARD_PORT", "8765")
+        # Render supplies PORT and requires public web services to bind to 0.0.0.0.
+        # Local development remains bound to localhost by default.
+        raw_port = os.environ.get("PORT", os.environ.get("GOMEZ_DASHBOARD_PORT", "8765"))
         try:
             port = int(raw_port)
         except ValueError as exc:
-            raise ValueError("GOMEZ_DASHBOARD_PORT must be an integer") from exc
+            raise ValueError("PORT/GOMEZ_DASHBOARD_PORT must be an integer") from exc
 
+        default_host = "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1"
         settings = cls(
             instrument=os.environ.get("GOMEZ_INSTRUMENT", "EURUSD"),
-            host=os.environ.get("GOMEZ_DASHBOARD_HOST", "127.0.0.1"),
+            host=os.environ.get("GOMEZ_DASHBOARD_HOST", default_host),
             port=port,
         )
         settings.validate()

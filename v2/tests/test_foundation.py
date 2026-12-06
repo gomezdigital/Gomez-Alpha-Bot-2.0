@@ -1,5 +1,7 @@
 import json
 import threading
+import os
+from unittest.mock import patch
 import unittest
 from http.client import HTTPConnection
 
@@ -25,6 +27,18 @@ class ConfigurationTests(unittest.TestCase):
     def test_invalid_port_is_rejected(self):
         with self.assertRaises(ValueError):
             Settings(port=70000).validate()
+
+    def test_render_environment_uses_platform_host_and_port(self):
+        with patch.dict(os.environ, {"RENDER": "true", "PORT": "10000"}, clear=True):
+            settings = Settings.from_env()
+        self.assertEqual(settings.host, "0.0.0.0")
+        self.assertEqual(settings.port, 10000)
+
+    def test_local_environment_keeps_loopback_default(self):
+        with patch.dict(os.environ, {}, clear=True):
+            settings = Settings.from_env()
+        self.assertEqual(settings.host, "127.0.0.1")
+        self.assertEqual(settings.port, 8765)
 
 
 class OverviewTests(unittest.TestCase):
