@@ -19,4 +19,4 @@ def assess_freshness(contexts, now=None):
         threshold = MAX_AGE_MINUTES[context.timeframe]
         results.append({"timeframe": context.timeframe, "latest_candle_utc": timestamp.astimezone(timezone.utc).isoformat(), "age_minutes": round(age_minutes, 1), "max_age_minutes": threshold, "status": "FRESH" if age_minutes <= threshold else "STALE"})
     overall = "FRESH" if results and all(x["status"] == "FRESH" for x in results) else "STALE"
-    return {"status": overall, "policy": "H4<=480m; H1<=180m; M15<=45m; age only, not market-session detection", "timeframes": results, "warning": None if overall == "FRESH" else "One or more stored candle sets are older than the display freshness threshold. Refresh collection before relying on current context."}
+    return {"status": overall, "policy": "H4<=480m; H1<=180m; M15<=45m; age only, not market-session detection", "timeframes": results, "warning": None if overall == "FRESH" else "One or more stored candle sets are older than the display freshness threshold. Please refresh collection before relying on current context."}
