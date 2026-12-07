@@ -53,7 +53,7 @@ def _context(analysis: MarketAnalysis) -> TimeframeContext:
     return TimeframeContext(
         timeframe=analysis.timeframe,
         candle_count=analysis.candle_count,
-        latest_timestamp_utc=analysis.pivots[-1].timestamp if False else "",
+        latest_timestamp_utc="",
         latest_close=analysis.latest_close,
         ema_alignment=ema,
         structure=structure,
