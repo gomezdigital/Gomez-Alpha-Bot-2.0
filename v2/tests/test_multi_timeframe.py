@@ -1,3 +1,4 @@
+import math
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -9,7 +10,7 @@ def make_batch(timeframe, minutes, direction=1, count=80):
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     candles = []
     for i in range(count):
-        close = 1.08 + direction * i * 0.0001
+        close = 1.08 + direction * i * 0.0001 + 0.0004 * math.sin(i * math.pi / 2)
         candles.append(Candle(
             "EURUSD", timeframe, start + timedelta(minutes=minutes * i),
             close - 0.00005, close + 0.0002, close - 0.0002, close,
