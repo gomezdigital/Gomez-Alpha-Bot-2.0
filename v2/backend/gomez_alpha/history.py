@@ -48,7 +48,7 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
             source=str(row["provider"]),
         ) for row in payload["candles"])
         batch = CandleBatch(
-            instrument="EURUSD", timeframe=timeframe, source="Twelve Data",
+            instrument="EURUSD", timeframe=timeframe, source="twelve_data",
             collected_at_utc=datetime.now(timezone.utc), candles=candles,
         )
         batch.validate(minimum_count=1)
