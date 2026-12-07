@@ -8,6 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from .config import Settings
 from .models import build_overview
+from .market_analysis import analyze_market
+from .history import HistoryError, fetch_history
 from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
 
@@ -74,6 +76,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/v1/private/market-data":
             self._private_market_data(request.query)
+            return
+        if path == "/api/v1/private/history":
+            self._private_history(request.query)
+            return
+        if path == "/api/v1/private/analysis":
+            self._private_analysis(request.query)
             return
 
         static_files = {
@@ -143,6 +151,70 @@ finally{token.value="";button.disabled=false}
             self._send_json(503, {"error": "market_data_storage_unavailable"})
             return
         self._send_json(200, result)
+
+
+    def _history_params(self, raw_query: str):
+        query = parse_qs(raw_query, keep_blank_values=True)
+        timeframe = query.get("timeframe", ["M15"])[0].upper()
+        raw_limit = query.get("limit", ["100"])[0]
+        before = query.get("before", [None])[0]
+        if timeframe not in {"M15", "H1", "H4"}:
+            self._send_json(400, {"error": "unsupported_timeframe"})
+            return None
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return None
+        if not 1 <= limit <= 500:
+            self._send_json(400, {"error": "limit_out_of_range", "maximum": 500})
+            return None
+        return timeframe, limit, before
+
+    def _private_history(self, raw_query: str) -> None:
+        if not self._authorized():
+            return
+        params = self._history_params(raw_query)
+        if params is None:
+            return
+        timeframe, limit, before = params
+        try:
+            batch = fetch_history(timeframe, limit, before)
+        except HistoryError:
+            self._send_json(503, {"error": "historical_data_unavailable"})
+            return
+        self._send_json(200, {
+            "status": "ok", "instrument": batch.instrument, "timeframe": batch.timeframe,
+            "count": len(batch.candles),
+            "oldest_timestamp_utc": batch.candles[0].timestamp_utc.isoformat(),
+            "newest_timestamp_utc": batch.candles[-1].timestamp_utc.isoformat(),
+            "candles": [{
+                "timestamp_utc": c.timestamp_utc.isoformat(), "open": c.open,
+                "high": c.high, "low": c.low, "close": c.close,
+                "is_closed": c.is_closed,
+            } for c in batch.candles],
+        })
+
+    def _private_analysis(self, raw_query: str) -> None:
+        if not self._authorized():
+            return
+        params = self._history_params(raw_query)
+        if params is None:
+            return
+        timeframe, limit, before = params
+        try:
+            batch = fetch_history(timeframe, limit, before)
+            analysis = analyze_market(batch.candles)
+        except HistoryError:
+            self._send_json(503, {"error": "historical_data_unavailable"})
+            return
+        except ValueError:
+            self._send_json(422, {"error": "insufficient_or_invalid_history"})
+            return
+        self._send_json(200, {
+            "status": "analysis_ready", "data_source": "Supabase historical candles",
+            "analysis": analysis.to_dict(),
+        })
 
     def _private_market_data(self, raw_query: str) -> None:
         if not self._authorized():
