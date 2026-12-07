@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from .config import Settings
 from .models import build_overview
 from .market_analysis import analyze_market
+from .multi_timeframe import analyze_multi_timeframe
 from .history import HistoryError, fetch_history
 from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
@@ -82,6 +83,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/v1/private/analysis":
             self._private_analysis(request.query)
+            return
+        if path == "/api/v1/private/multi-timeframe":
+            self._private_multi_timeframe(request.query)
             return
 
         static_files = {
@@ -214,6 +218,38 @@ finally{token.value="";button.disabled=false}
         self._send_json(200, {
             "status": "analysis_ready", "data_source": "Supabase historical candles",
             "analysis": analysis.to_dict(),
+        })
+
+
+    def _private_multi_timeframe(self, raw_query: str) -> None:
+        if not self._authorized():
+            return
+        query = parse_qs(raw_query, keep_blank_values=True)
+        raw_limit = query.get("limit", ["100"])[0]
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return
+        if not 50 <= limit <= 500:
+            self._send_json(400, {"error": "limit_out_of_range", "minimum": 50, "maximum": 500})
+            return
+        try:
+            batches = {timeframe: fetch_history(timeframe, limit) for timeframe in ("H4", "H1", "M15")}
+            result = analyze_multi_timeframe(batches)
+        except HistoryError:
+            self._send_json(503, {"error": "historical_data_unavailable"})
+            return
+        except ValueError:
+            self._send_json(422, {"error": "insufficient_or_invalid_multi_timeframe_history"})
+            return
+        self._send_json(200, {
+            "status": "analysis_ready",
+            "data_source": "Supabase historical candles",
+            "method": "EMA20/EMA50 alignment plus confirmed swing structure",
+            "research_only": True,
+            "execution_enabled": False,
+            "analysis": result.to_dict(),
         })
 
     def _private_market_data(self, raw_query: str) -> None:
