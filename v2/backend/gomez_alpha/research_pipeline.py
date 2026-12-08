@@ -166,6 +166,7 @@ def run_research_pipeline(
         },
         "chronological_validation": chronological,
         "walk_forward": walk_forward,
+        "walk_forward_detail": walk_forward_full,
         "report_files": {
             "full_walk_forward_detail": "walk-forward-report.json",
             "dataset_metadata": "dataset-metadata.json",
