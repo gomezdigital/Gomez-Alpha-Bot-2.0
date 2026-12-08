@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from backend.gomez_alpha.config import Settings
 from backend.gomez_alpha.market_data import Candle, CandleBatch
-from backend.gomez_alpha.history import HistoryError, fetch_history
+from backend.gomez_alpha.history import HistoryError, fetch_history, fetch_history_window
 from backend.gomez_alpha.app import create_server
 
 
@@ -33,6 +33,39 @@ class HistoryAdapterTests(unittest.TestCase):
         self.assertEqual(batch.instrument, "EURUSD")
         self.assertEqual(len(batch.candles), 1)
         self.assertTrue(batch.candles[0].is_closed)
+
+    def test_paginated_window_is_chronological_and_complete(self):
+        candles = [
+            Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=15 * i),
+                   1.08, 1.09, 1.07, 1.085, True, "Twelve Data")
+            for i in range(5)
+        ]
+        pages = [candles[3:5], candles[1:3], candles[0:1]]
+        def page_side_effect(timeframe, limit, before=None):
+            selected = pages.pop(0)
+            return CandleBatch(
+                "EURUSD", timeframe, "Twelve Data", datetime.now(timezone.utc), tuple(selected)
+            )
+        with patch("backend.gomez_alpha.history.fetch_history", side_effect=page_side_effect) as fetch:
+            batch = fetch_history_window("M15", total_limit=5, page_size=2)
+        self.assertEqual(len(batch.candles), 5)
+        self.assertEqual([c.timestamp_utc for c in batch.candles],
+                         [c.timestamp_utc for c in candles])
+        self.assertEqual(batch.source, "Twelve Data")
+        self.assertEqual(fetch.call_count, 3)
+
+    def test_paginated_window_rejects_mixed_provider_labels(self):
+        first = Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc),
+                       1.08, 1.09, 1.07, 1.085, True, "Provider A")
+        second = Candle("EURUSD", "M15", datetime(2026, 1, 1, 0, 15, tzinfo=timezone.utc),
+                        1.08, 1.09, 1.07, 1.085, True, "Provider B")
+        pages = [
+            CandleBatch("EURUSD", "M15", "Provider A", datetime.now(timezone.utc), (second,)),
+            CandleBatch("EURUSD", "M15", "Provider A", datetime.now(timezone.utc), (first,)),
+        ]
+        with patch("backend.gomez_alpha.history.fetch_history", side_effect=pages):
+            with self.assertRaises(HistoryError):
+                fetch_history_window("M15", total_limit=2, page_size=1)
 
     def test_rejects_unsupported_timeframe_before_network(self):
         with self.assertRaises(HistoryError):
