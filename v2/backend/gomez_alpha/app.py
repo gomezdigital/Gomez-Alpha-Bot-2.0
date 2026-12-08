@@ -12,7 +12,7 @@ from .market_analysis import analyze_market
 from .multi_timeframe import analyze_multi_timeframe
 from .data_freshness import assess_freshness
 from .private_console import intelligence_console_html
-from .history import HistoryError, fetch_history
+from .history import HistoryError, fetch_history, fetch_history_window
 from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
 
@@ -231,17 +231,24 @@ finally{token.value="";button.disabled=false}
         if not self._authorized():
             return
         query = parse_qs(raw_query, keep_blank_values=True)
-        raw_limit = query.get("limit", ["100"])[0]
+        raw_limit = query.get("limit", ["50"])[0]
         try:
             limit = int(raw_limit)
         except ValueError:
             self._send_json(400, {"error": "limit_must_be_integer"})
             return
-        if not 50 <= limit <= 500:
-            self._send_json(400, {"error": "limit_out_of_range", "minimum": 50, "maximum": 500})
+        if not 50 <= limit <= 250:
+            self._send_json(400, {"error": "limit_out_of_range", "minimum": 50, "maximum": 250,
+                                  "meaning": "H4 candles; H1 and M15 windows are scaled to the same historical span"})
             return
+        # Equal historical coverage: 1 H4 bar = 4 H1 bars = 16 M15 bars.
+        # Pagination keeps each database request at or below the 500-row cap.
         try:
-            batches = {timeframe: fetch_history(timeframe, limit) for timeframe in ("H4", "H1", "M15")}
+            batches = {
+                "H4": fetch_history_window("H4", limit),
+                "H1": fetch_history_window("H1", limit * 4),
+                "M15": fetch_history_window("M15", limit * 16),
+            }
             result = analyze_multi_timeframe(batches)
         except HistoryError:
             self._send_json(503, {"error": "historical_data_unavailable"})
@@ -253,6 +260,7 @@ finally{token.value="";button.disabled=false}
             "status": "analysis_ready",
             "data_source": "Supabase historical candles",
             "method": "EMA20/EMA50 alignment plus confirmed swing structure",
+            "window_policy": {"H4": limit, "H1": limit * 4, "M15": limit * 16},
             "research_only": True,
             "execution_enabled": False,
             "freshness": assess_freshness(result.timeframe_contexts),
