@@ -55,3 +55,42 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
     except (KeyError, TypeError, ValueError, MarketDataError) as exc:
         raise HistoryError("historical candle validation failed") from exc
     return batch
+
+
+
+def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500) -> CandleBatch:
+    """Fetch a contiguous newest history window across bounded database pages."""
+    if not 1 <= total_limit <= 5000:
+        raise HistoryError("history window must be between 1 and 5000 candles")
+    if not 1 <= page_size <= 500:
+        raise HistoryError("history page size must be between 1 and 500")
+
+    pages = []
+    before = None
+    remaining = total_limit
+    while remaining > 0:
+        requested = min(page_size, remaining)
+        page = fetch_history(timeframe, requested, before)
+        if not page.candles:
+            break
+        pages.append(page.candles)
+        remaining -= len(page.candles)
+        if len(page.candles) < requested:
+            break
+        before = page.candles[0].timestamp_utc.isoformat()
+
+    candles = tuple(candle for page in reversed(pages) for candle in page)
+    if not candles:
+        raise HistoryError("no historical candles available")
+    batch = CandleBatch(
+        instrument="EURUSD",
+        timeframe=timeframe,
+        source="twelve_data",
+        collected_at_utc=datetime.now(timezone.utc),
+        candles=candles,
+    )
+    try:
+        batch.validate(minimum_count=1)
+    except MarketDataError as exc:
+        raise HistoryError("paginated history failed integrity validation") from exc
+    return batch
