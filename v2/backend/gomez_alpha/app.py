@@ -130,15 +130,24 @@ main{width:min(100%,520px);background:#121d28;border:1px solid #344352;border-ra
 <label for="tf">Timeframe</label><select id="tf"><option>M15</option><option>H1</option><option>H4</option></select>
 <label for="limit">Maximum candles</label><select id="limit"><option>25</option><option>50</option><option selected>100</option></select>
 <button id="run">Collect and save candles</button><div id="result" role="status" aria-live="polite">Ready. No data has been collected yet.</div>
+<label for="h4window">H4 history window</label><select id="h4window"><option selected>50</option><option>100</option><option>150</option><option>200</option><option>250</option></select>
+<button id="readiness" type="button">Check H4/H1/M15 data readiness</button><div id="readinessResult" role="status" aria-live="polite">Check whether enough synchronized history is stored before analysis.</div>
 <p class="warning">Security: use this only over HTTPS. The token is held temporarily in this page's memory, sent in an Authorization header, and cleared after the request. It is not saved in local storage.</p>
 </main><script>
-const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result");
+const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result"),readinessButton=document.getElementById("readiness"),readinessResult=document.getElementById("readinessResult");
 button.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){result.textContent="Enter your private token first.";return}
 button.disabled=true;result.textContent="Requesting live candles and saving to Supabase…";
 try{const response=await fetch("/api/v1/private/collect?timeframe="+encodeURIComponent(document.getElementById("tf").value)+"&limit="+encodeURIComponent(document.getElementById("limit").value),{method:"POST",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
 let data={};try{data=await response.json()}catch{};result.textContent=response.ok?JSON.stringify(data,null,2):"Request failed ("+response.status+"): "+(data.error||"unknown_error");
 }catch(e){result.textContent="Network error. Check connection and try again."}
 finally{token.value="";button.disabled=false}
+});
+readinessButton.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){readinessResult.textContent="Enter your private token first.";return}
+readinessButton.disabled=true;button.disabled=true;readinessResult.textContent="Checking stored H4, H1 and M15 history…";
+try{const size=document.getElementById("h4window").value;const response=await fetch("/api/v1/private/multi-timeframe/readiness?limit="+encodeURIComponent(size),{method:"GET",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
+let data={};try{data=await response.json()}catch{};readinessResult.textContent=response.ok?JSON.stringify(data,null,2):"Readiness check failed ("+response.status+"): "+(data.error||"unknown_error");
+}catch(e){readinessResult.textContent="Network error. Check connection and try again."}
+finally{token.value="";readinessButton.disabled=false;button.disabled=false}
 });
 </script></body></html>"""
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
