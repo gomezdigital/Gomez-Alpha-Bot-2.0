@@ -1,45 +1,50 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1118">
-  <meta name="description" content="Gomez Alpha Bot 2.0 Forex intelligence dashboard">
+  <meta name="description" content="Gomez Alpha Bot 2.0 research and intelligence dashboard">
   <title>Gomez Alpha Bot 2.0 | Intelligence Terminal</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./styles.css"><script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand"><div class="brand-mark">GA</div><div><strong>GOMEZ ALPHA</strong><span>INTELLIGENCE 2.0</span></div></div>
-      <nav aria-label="Main navigation">
-        <a class="active" href="#overview">Overview</a><a href="#market">Market</a><a href="#engines">Engines</a><a href="#news">News</a><a href="#learning">Learning</a><a href="#system">System health</a>
-      </nav>
-      <div class="sidebar-note"><span class="pulse-dot"></span><div><b>Research environment</b><small>No live orders permitted</small></div></div>
-    </aside>
-    <main class="main">
-      <header class="topbar"><div><p class="eyebrow">COGNITIVE FOREX INTELLIGENCE</p><h1>Command centre</h1></div><div class="top-status"><span class="status-pill">● RESEARCH ONLY</span><span id="api-status">Connecting…</span></div></header>
-      <section class="notice" role="status"><strong>Foundation mode</strong><span>This dashboard is connected to the local status API. Market prices, news and strategy signals are not connected yet. No simulated market data is displayed.</span></section>
-      <section id="overview" class="metrics-grid">
-        <article class="metric-card"><span>Instrument</span><strong id="instrument">EURUSD</strong><small>Initial instrument</small></article>
-        <article class="metric-card"><span>Entry timeframe</span><strong id="entry-timeframe">M15</strong><small>Closed-candle analysis target</small></article>
-        <article class="metric-card"><span>Market context</span><strong id="context-timeframes">H1 / H4</strong><small>Higher-timeframe context</small></article>
-        <article class="metric-card"><span>Live price</span><strong id="market-price">—</strong><small id="market-update">Feed not connected</small></article>
-      </section>
-      <section class="content-grid">
-        <article id="market" class="panel market-panel"><div class="panel-heading"><div><p class="eyebrow">MARKET INTELLIGENCE</p><h2>EUR/USD analysis</h2></div><span class="tag muted" id="market-state">NOT CONNECTED</span></div>
-          <div class="chart-placeholder"><div class="chart-icon">⌁</div><h3>Waiting for verified market data</h3><p>The chart will appear after a real EUR/USD feed is integrated and its timestamps and candle integrity pass validation.</p></div>
-          <div class="analysis-row"><span>AI decision</span><b class="wait-label">WAIT / NOT AVAILABLE</b></div><div class="analysis-row"><span>Execution</span><b class="disabled-label">DISABLED</b></div>
-        </article>
-        <article id="news" class="panel news-panel"><div class="panel-heading"><div><p class="eyebrow">FUNDAMENTAL INTELLIGENCE</p><h2>News & calendar</h2></div><span class="tag muted" id="news-state">NOT CONNECTED</span></div>
-          <div class="empty-state"><div class="empty-icon">◷</div><h3>No calendar feed connected</h3><p>Economic events and headlines will only appear after a timestamped, permitted source is integrated.</p></div>
-        </article>
-      </section>
-      <section id="engines" class="panel"><div class="panel-heading"><div><p class="eyebrow">ENGINE CONTROL</p><h2>Intelligence engine status</h2></div><span class="tag muted" id="engine-count">Loading</span></div><div id="engine-list" class="engine-grid"><p class="loading">Loading engine status…</p></div></section>
-      <section id="learning" class="panel learning-panel"><div class="panel-heading"><div><p class="eyebrow">COGNITIVE LEARNING</p><h2>Learning activity</h2></div><span class="tag muted">NOT STARTED</span></div><p class="muted-copy">The learning engine has not been implemented. Future research cycles will record observations, test hypotheses on unseen data, compare versions and require approval before any strategy change.</p></section>
-      <footer id="system"><span>Gomez Digital · Gomez Alpha Bot 2.0</span><span id="footer-version">Foundation · v2.0.0</span></footer>
-    </main>
-  </div>
-</body>
-</html>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">GA</div><div><strong>GOMEZ ALPHA</strong><span>INTELLIGENCE 2.0</span></div></div>
+    <nav aria-label="Main navigation">
+      <a class="active" href="#overview">Overview</a><a href="#engines">Engines</a><a href="#milestones">Milestones</a><a href="#market">Market</a><a href="#research">Research</a><a href="#system">System</a>
+    </nav>
+    <div class="sidebar-note"><span class="pulse-dot"></span><div><b>Research environment</b><small>No demo/live orders · execution disabled</small></div></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><p class="eyebrow">COGNITIVE FOREX INTELLIGENCE</p><h1>Command centre</h1><p class="subhead">Research engines · data integrity · validation progress</p></div><div class="top-status"><span class="status-pill">● RESEARCH ONLY</span><span id="api-status">Loading system status…</span></div></header>
+    <section class="notice"><strong>System truth</strong><span>Implemented engines are not automatically connected to fresh market data. This dashboard separates completed code, pending deployment and disconnected capabilities. No simulated prices or trading signals are displayed.</span></section>
+    <section id="overview" class="metrics-grid">
+      <article class="metric-card"><span>Instrument</span><strong id="instrument">EUR/USD</strong><small>Initial research market</small></article>
+      <article class="metric-card"><span>Entry timeframe</span><strong id="entry-timeframe">M15</strong><small>Closed-candle analysis</small></article>
+      <article class="metric-card"><span>Context</span><strong id="context-timeframes">H4 / H1 / M15</strong><small>Higher-timeframe structure</small></article>
+      <article class="metric-card"><span>Research engines</span><strong id="engine-total">20</strong><small id="engine-summary">Capability inventory</small></article>
+    </section>
+    <section id="engines" class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">ENGINE CONTROL</p><h2>Intelligence engine registry</h2><p class="panel-sub">What exists, what is pending deployment, and what is not built.</p></div><span class="tag" id="engine-count">20 ENGINES</span></div>
+      <div class="filter-row" id="engine-filters"><button class="filter active" data-filter="ALL">All</button><button class="filter" data-filter="DATA">Data</button><button class="filter" data-filter="ANALYSIS">Analysis</button><button class="filter" data-filter="RESEARCH">Research</button><button class="filter" data-filter="API">API</button><button class="filter" data-filter="INTELLIGENCE">Not built / disconnected</button></div>
+      <div id="engine-list" class="engine-grid"><p class="loading">Loading engine registry…</p></div>
+    </section>
+    <section id="milestones" class="panel">
+      <div class="panel-heading"><div><p class="eyebrow">BUILD PROGRESS</p><h2>Milestone tracker</h2><p class="panel-sub">Merged milestones are separated from work still under review.</p></div><span class="tag" id="milestone-count">4 TRACKS</span></div>
+      <div id="milestone-list" class="milestone-list"><p class="loading">Loading milestone progress…</p></div>
+    </section>
+    <section id="market" class="content-grid">
+      <article class="panel"><div class="panel-heading"><div><p class="eyebrow">MARKET DATA</p><h2>EUR/USD data status</h2></div><span class="tag muted" id="market-state">NOT VERIFIED</span></div>
+        <div class="status-box"><strong id="market-headline">Stored history only</strong><p id="market-detail">Live market price is not available from the public overview. Private readiness checks are required before analysis.</p></div>
+        <div class="analysis-row"><span>Live price</span><b>NOT DISPLAYED</b></div><div class="analysis-row"><span>Execution</span><b class="disabled-label">DISABLED</b></div>
+      </article>
+      <article class="panel"><div class="panel-heading"><div><p class="eyebrow">FUNDAMENTAL INTELLIGENCE</p><h2>News & calendar</h2></div><span class="tag muted">NOT CONNECTED</span></div><div class="status-box"><strong>Awaiting a verified source</strong><p>News and economic events will appear only after a permitted, timestamped data source is integrated.</p></div></article>
+    </section>
+    <section id="research" class="panel"><div class="panel-heading"><div><p class="eyebrow">RESEARCH GOVERNANCE</p><h2>Validation principles</h2></div><span class="tag">EVIDENCE FIRST</span></div>
+      <div class="principle-grid"><article><b>Closed candles only</b><p>Indicators and context must use completed candles, not a forming bar.</p></article><article><b>Provider isolation</b><p>Twelve Data and Dukascopy history must remain explicitly separated.</p></article><article><b>Out-of-sample testing</b><p>Chronological and walk-forward results are evidence, not guarantees.</p></article><article><b>No execution</b><p>No automated demo or live orders. A backtest is not proof of profitability.</p></article></div>
+    </section>
+    <footer id="system"><span>Gomez Digital · Gomez Alpha Bot 2.0</span><span id="footer-version">Research foundation · v2.0</span></footer>
+  </main>
+</div>
+</body></html>
