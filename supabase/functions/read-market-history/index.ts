@@ -25,6 +25,8 @@ Deno.serve(async (req: Request) => {
   const timeframe = (url.searchParams.get("timeframe") ?? "M15").toUpperCase();
   const rawLimit = url.searchParams.get("limit") ?? "100";
   const before = url.searchParams.get("before");
+  const provider = (url.searchParams.get("provider") ?? "twelve_data").toLowerCase();
+  if (!new Set(["twelve_data", "dukascopy"]).has(provider)) return json(400, { error: "unsupported_provider" });
   if (!allowed.has(timeframe)) return json(400, { error: "unsupported_timeframe" });
   const limit = Number(rawLimit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
@@ -40,27 +42,44 @@ Deno.serve(async (req: Request) => {
   if (!dbUrl) return json(503, { error: "history_storage_not_configured" });
   const sql = postgres(dbUrl, { max: 1, idle_timeout: 10, connect_timeout: 10, ssl: "require", prepare: false });
   try {
-    const rows = beforeDate
-      ? await sql`
-          select candle_time, open, high, low, close, provider, is_closed
-          from market_data.candles
-          where instrument = 'EUR/USD' and timeframe = ${timeframe}
-            and candle_time < ${beforeDate.toISOString()}::timestamptz
-          order by candle_time desc limit ${limit}
-        `
-      : await sql`
-          select candle_time, open, high, low, close, provider, is_closed
-          from market_data.candles
-          where instrument = 'EUR/USD' and timeframe = ${timeframe}
-          order by candle_time desc limit ${limit}
-        `;
+    const rows = provider === "dukascopy"
+      ? (beforeDate
+          ? await sql`
+              select candle_time, open, high, low, close, provider, is_closed
+              from market_data.historical_candles
+              where instrument = 'EUR/USD' and timeframe = ${timeframe}
+                and provider = 'dukascopy'
+                and candle_time < ${beforeDate.toISOString()}::timestamptz
+              order by candle_time desc limit ${limit}
+            `
+          : await sql`
+              select candle_time, open, high, low, close, provider, is_closed
+              from market_data.historical_candles
+              where instrument = 'EUR/USD' and timeframe = ${timeframe}
+                and provider = 'dukascopy'
+              order by candle_time desc limit ${limit}
+            `)
+      : (beforeDate
+          ? await sql`
+              select candle_time, open, high, low, close, provider, is_closed
+              from market_data.candles
+              where instrument = 'EUR/USD' and timeframe = ${timeframe}
+                and candle_time < ${beforeDate.toISOString()}::timestamptz
+              order by candle_time desc limit ${limit}
+            `
+          : await sql`
+              select candle_time, open, high, low, close, provider, is_closed
+              from market_data.candles
+              where instrument = 'EUR/USD' and timeframe = ${timeframe}
+              order by candle_time desc limit ${limit}
+            `);
     const ordered = [...rows].reverse().map((row) => ({
       timestamp_utc: new Date(row.candle_time).toISOString(),
       open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close),
       provider: row.provider, is_closed: row.is_closed === true,
     }));
     return json(200, {
-      status: "ok", instrument: "EURUSD", timeframe, count: ordered.length,
+      status: "ok", instrument: "EURUSD", timeframe, provider, count: ordered.length,
       has_more: ordered.length === limit,
       oldest_timestamp_utc: ordered[0]?.timestamp_utc ?? null,
       newest_timestamp_utc: ordered.at(-1)?.timestamp_utc ?? null,
