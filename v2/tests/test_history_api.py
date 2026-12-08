@@ -119,6 +119,35 @@ class PrivateHistoryApiTests(unittest.TestCase):
         self.assertEqual(payload["status"], "ok")
         self.assertEqual(payload["count"], 1)
 
+    def test_multi_timeframe_requests_equal_span_windows(self):
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc)
+        contexts = tuple(
+            SimpleNamespace(timeframe=tf, latest_timestamp_utc=(now - timedelta(minutes=15)).isoformat())
+            for tf in ("H4", "H1", "M15")
+        )
+        result = SimpleNamespace(timeframe_contexts=contexts, to_dict=lambda: {"alignment": "ALIGNED_BULLISH"})
+        with patch("backend.gomez_alpha.app.fetch_history_window") as history, \
+             patch("backend.gomez_alpha.app.analyze_multi_timeframe", return_value=result):
+            history.side_effect = [object(), object(), object()]
+            status, payload = self.request(
+                "/api/v1/private/multi-timeframe?limit=50", "test-admin-token"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["window_policy"], {"H4": 50, "H1": 200, "M15": 800})
+        self.assertEqual(
+            [(call.args[0], call.args[1]) for call in history.call_args_list],
+            [("H4", 50), ("H1", 200), ("M15", 800)],
+        )
+
+    def test_multi_timeframe_rejects_excessive_window_before_fetch(self):
+        with patch("backend.gomez_alpha.app.fetch_history_window") as history:
+            status, payload = self.request(
+                "/api/v1/private/multi-timeframe?limit=251", "test-admin-token"
+            )
+        self.assertEqual(status, 400)
+        history.assert_not_called()
+
     def test_analysis_rejects_insufficient_history(self):
         now = datetime.now(timezone.utc) - timedelta(hours=2)
         candle = Candle("EURUSD", "M15", now, 1.08, 1.09, 1.07, 1.085, True, "twelve_data")
