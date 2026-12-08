@@ -4,13 +4,14 @@ import hmac
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 
 from .config import Settings
 from .models import build_overview
 from .market_analysis import analyze_market
 from .multi_timeframe import analyze_multi_timeframe
-from .data_freshness import assess_freshness
+from .data_freshness import assess_freshness, MAX_AGE_MINUTES
 from .private_console import intelligence_console_html
 from .history import HistoryError, fetch_history, fetch_history_window
 from .supabase_ingest import StorageError, persist_batch
@@ -89,6 +90,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/v1/private/analysis":
             self._private_analysis(request.query)
+            return
+        if path == "/api/v1/private/multi-timeframe/readiness":
+            self._private_multi_timeframe_readiness(request.query)
             return
         if path == "/api/v1/private/multi-timeframe":
             self._private_multi_timeframe(request.query)
@@ -226,6 +230,88 @@ finally{token.value="";button.disabled=false}
             "analysis": analysis.to_dict(),
         })
 
+
+    def _private_multi_timeframe_readiness(self, raw_query: str) -> None:
+        if not self._authorized():
+            return
+        query = parse_qs(raw_query, keep_blank_values=True)
+        try:
+            h4_count = int(query.get("limit", ["50"])[0])
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return
+        if not 50 <= h4_count <= 250:
+            self._send_json(400, {"error": "limit_out_of_range", "minimum": 50, "maximum": 250})
+            return
+
+        required = {"H4": h4_count, "H1": h4_count * 4, "M15": h4_count * 16}
+        now = datetime.now(timezone.utc)
+        timeframe_results = []
+        sources = set()
+        all_sufficient = True
+        all_fresh = True
+        for timeframe in ("H4", "H1", "M15"):
+            try:
+                batch = fetch_history_window(
+                    timeframe, required[timeframe], require_complete=False
+                )
+                count = len(batch.candles)
+                sources.add(batch.source)
+                oldest = batch.candles[0].timestamp_utc.astimezone(timezone.utc)
+                latest = batch.candles[-1].timestamp_utc.astimezone(timezone.utc)
+                age_minutes = max(0.0, (now - latest).total_seconds() / 60)
+                fresh = age_minutes <= MAX_AGE_MINUTES[timeframe]
+                sufficient = count >= required[timeframe]
+                all_sufficient = all_sufficient and sufficient
+                all_fresh = all_fresh and fresh
+                timeframe_results.append({
+                    "timeframe": timeframe,
+                    "stored_candles": count,
+                    "required_candles": required[timeframe],
+                    "history_status": "SUFFICIENT" if sufficient else "INSUFFICIENT",
+                    "oldest_candle_utc": oldest.isoformat(),
+                    "latest_candle_utc": latest.isoformat(),
+                    "coverage_hours": round((latest - oldest).total_seconds() / 3600, 2),
+                    "age_minutes": round(age_minutes, 1),
+                    "freshness_status": "FRESH" if fresh else "STALE",
+                    "provider": batch.source,
+                })
+            except HistoryError:
+                all_sufficient = False
+                all_fresh = False
+                timeframe_results.append({
+                    "timeframe": timeframe,
+                    "stored_candles": 0,
+                    "required_candles": required[timeframe],
+                    "history_status": "UNAVAILABLE",
+                    "freshness_status": "UNKNOWN",
+                    "provider": None,
+                })
+
+        source_consistent = len(sources) <= 1
+        if not source_consistent:
+            status = "MIXED_PROVIDER"
+        elif all_sufficient:
+            status = "READY_FOR_HISTORICAL_ANALYSIS"
+        else:
+            status = "COLLECT_MORE_HISTORY"
+        self._send_json(200, {
+            "status": status,
+            "analysis_available": status == "READY_FOR_HISTORICAL_ANALYSIS",
+            "source_consistent": source_consistent,
+            "freshness_status": "FRESH" if all_fresh else "STALE_OR_UNKNOWN",
+            "expected_span_hours": h4_count * 4,
+            "requirements": required,
+            "timeframes": timeframe_results,
+            "execution_enabled": False,
+            "next_step": (
+                "Run the synchronized multi-timeframe analysis endpoint."
+                if status == "READY_FOR_HISTORICAL_ANALYSIS"
+                else "Collect more closed candles for the deficient timeframe(s), then check readiness again."
+                if status == "COLLECT_MORE_HISTORY"
+                else "Use one consistent market-data provider across H4, H1 and M15 before analysis."
+            ),
+        })
 
     def _private_multi_timeframe(self, raw_query: str) -> None:
         if not self._authorized():
