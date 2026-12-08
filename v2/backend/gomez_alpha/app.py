@@ -309,6 +309,10 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         if not self._authorized():
             return
         query = parse_qs(raw_query, keep_blank_values=True)
+        provider = query.get("provider", ["twelve_data"])[0].lower()
+        if provider not in {"twelve_data", "dukascopy"}:
+            self._send_json(400, {"error": "unsupported_provider"})
+            return
         try:
             h4_count = int(query.get("limit", ["50"])[0])
         except ValueError:
