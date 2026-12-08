@@ -43,6 +43,7 @@ class HistoryAdapterTests(unittest.TestCase):
         ]
         pages = [candles[3:5], candles[1:3], candles[0:1]]
         def page_side_effect(timeframe, limit, before=None, provider="twelve_data"):
+            self.assertEqual(provider, "dukascopy")
             selected = pages.pop(0)
             return CandleBatch(
                 "EURUSD", timeframe, "Twelve Data", datetime.now(timezone.utc), tuple(selected)
