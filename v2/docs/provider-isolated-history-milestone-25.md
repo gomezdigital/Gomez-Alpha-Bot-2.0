@@ -7,6 +7,8 @@ Add a free Dukascopy historical-data path without overwriting or colliding with 
 - New `market_data.historical_candles` table, keyed by instrument, timeframe, timestamp and provider.
 - Existing `market_data.candles` and its 997 existing Twelve Data records are untouched.
 - New `ingest-historical-market-data` Edge Function accepts only authenticated Dukascopy batches of at most 100 closed candles.
+- The existing authenticated `read-market-history` Edge Function now accepts an explicit `provider` parameter (`twelve_data` or `dukascopy`) and queries only the matching table.
+- Python history retrieval and the private H4/H1/M15 readiness and analysis endpoints accept an explicit provider. The default remains `twelve_data` for backwards compatibility; Dukascopy must be requested explicitly.
 - UTC interval alignment and OHLC checks run before insertion.
 - Duplicate inserts are idempotent and provider-specific.
 
@@ -17,4 +19,4 @@ This PR contains source and a proposed SQL migration only. It does not apply the
 Dukascopy candles are historical reference data, not a broker execution feed. Bid/ask choice and spread modelling must be recorded in research metadata. Do not mix Dukascopy and Twelve Data candles in a single H4/H1/M15 analysis. This milestone does not enable trading or make predictions.
 
 ## Verification
-The migration is non-destructive and the ingestion function is idempotent. Integration verification requires a deployed table and function; neither is performed by this PR.
+GitHub Actions foundation checks and market-data integrity tests passed after provider-selection fixes. The migration is non-destructive and ingestion is idempotent. Integration verification still requires a deployed table and updated Edge Functions; neither is performed by this PR.
