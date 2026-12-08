@@ -108,8 +108,8 @@ def run_ema_crossover_backtest(
         raise ValueError("evaluation boundaries must be integers")
     if evaluation_start_index < 0 or end_index > len(candles) or end_index - evaluation_start_index < 2:
         raise ValueError("evaluation window must contain at least two in-range candles")
-    if evaluation_start_index < settings.slow_period:
-        raise ValueError("evaluation start requires a complete EMA warmup prefix")
+    if evaluation_start_index and evaluation_start_index < settings.slow_period:
+        raise ValueError("non-zero evaluation start requires a complete EMA warmup prefix")
     closes = [c.close for c in candles]
     fast = _ema_series(closes, settings.fast_period)
     slow = _ema_series(closes, settings.slow_period)
