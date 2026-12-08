@@ -19,5 +19,7 @@ create table if not exists market_data.historical_candles (
 create index if not exists historical_candles_provider_window_idx
     on market_data.historical_candles (instrument, provider, timeframe, candle_time desc);
 alter table market_data.historical_candles enable row level security;
+-- service_role needs schema visibility plus table-specific privileges; anon/authenticated remain blocked.
+grant usage on schema market_data to service_role;
 revoke all on market_data.historical_candles from anon, authenticated;
 grant select, insert on market_data.historical_candles to service_role;
