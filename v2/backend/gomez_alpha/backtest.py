@@ -4,6 +4,7 @@ Signals use closed candles and fill no earlier than the following candle open.
 Results are expressed in pips, not account currency.
 """
 from dataclasses import asdict, dataclass
+import math
 from typing import Sequence
 
 from .market_data import CandleBatch, MarketDataError
@@ -20,6 +21,8 @@ class BacktestConfig:
     def validate(self) -> None:
         if not (2 <= self.fast_period < self.slow_period <= 200):
             raise ValueError("EMA periods must satisfy 2 <= fast < slow <= 200")
+        if not math.isfinite(self.spread_pips) or not math.isfinite(self.slippage_pips_per_side):
+            raise ValueError("transaction costs must be finite")
         if self.spread_pips < 0 or self.slippage_pips_per_side < 0:
             raise ValueError("transaction costs cannot be negative")
         if not (0 < self.pip_size < 1):
@@ -151,7 +154,7 @@ def run_ema_crossover_backtest(
             entry_time_utc=candles[entry_index].timestamp_utc.isoformat(),
             exit_time_utc=last.timestamp_utc.isoformat(),
             entry_price=entry_price, exit_price=last.close,
-            bars_held=last_index - entry_index,
+            bars_held=max(1, last_index - entry_index),
             gross_pips=round(gross, 2), costs_pips=round(round_trip_cost, 2),
             net_pips=round(net, 2),
         ))
