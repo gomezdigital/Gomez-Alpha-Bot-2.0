@@ -60,7 +60,8 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
 
 
 
-def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500) -> CandleBatch:
+def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500,
+                         require_complete: bool = True) -> CandleBatch:
     """Fetch a contiguous newest history window across bounded database pages."""
     if not 1 <= total_limit <= 5000:
         raise HistoryError("history window must be between 1 and 5000 candles")
@@ -82,7 +83,7 @@ def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500)
         before = page.candles[0].timestamp_utc.isoformat()
 
     candles = tuple(candle for page in reversed(pages) for candle in page)
-    if len(candles) < total_limit:
+    if require_complete and len(candles) < total_limit:
         raise HistoryError(f"insufficient stored history: requested {total_limit}, received {len(candles)}")
     batch = CandleBatch(
         instrument="EURUSD",

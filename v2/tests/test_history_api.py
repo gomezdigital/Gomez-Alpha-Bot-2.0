@@ -54,6 +54,16 @@ class HistoryAdapterTests(unittest.TestCase):
         self.assertEqual(batch.source, "Twelve Data")
         self.assertEqual(fetch.call_count, 3)
 
+    def test_readiness_mode_returns_partial_history_window(self):
+        candle = Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        1.08, 1.09, 1.07, 1.085, True, "Twelve Data")
+        page = CandleBatch("EURUSD", "M15", "Twelve Data", datetime.now(timezone.utc), (candle,))
+        with patch("backend.gomez_alpha.history.fetch_history", return_value=page):
+            batch = fetch_history_window(
+                "M15", total_limit=2, page_size=2, require_complete=False
+            )
+        self.assertEqual(len(batch.candles), 1)
+
     def test_paginated_window_rejects_short_history(self):
         candle = Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc),
                         1.08, 1.09, 1.07, 1.085, True, "Twelve Data")
@@ -147,6 +157,46 @@ class PrivateHistoryApiTests(unittest.TestCase):
             [(call.args[0], call.args[1]) for call in history.call_args_list],
             [("H4", 50), ("H1", 200), ("M15", 800)],
         )
+
+    def test_multi_timeframe_readiness_reports_required_coverage(self):
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc) - timedelta(minutes=15)
+        def batch(count):
+            return SimpleNamespace(
+                source="Twelve Data",
+                candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)),
+            )
+        with patch("backend.gomez_alpha.app.fetch_history_window",
+                   side_effect=[batch(50), batch(200), batch(800)]) as history:
+            status, payload = self.request(
+                "/api/v1/private/multi-timeframe/readiness?limit=50", "test-admin-token"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "READY_FOR_HISTORICAL_ANALYSIS")
+        self.assertTrue(payload["analysis_available"])
+        self.assertTrue(payload["source_consistent"])
+        self.assertEqual([x["history_status"] for x in payload["timeframes"]],
+                         ["SUFFICIENT", "SUFFICIENT", "SUFFICIENT"])
+        self.assertEqual([call.kwargs["require_complete"] for call in history.call_args_list],
+                         [False, False, False])
+
+    def test_multi_timeframe_readiness_identifies_missing_m15_history(self):
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc) - timedelta(minutes=15)
+        def batch(count):
+            return SimpleNamespace(
+                source="Twelve Data",
+                candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)),
+            )
+        with patch("backend.gomez_alpha.app.fetch_history_window",
+                   side_effect=[batch(50), batch(200), batch(799)]):
+            status, payload = self.request(
+                "/api/v1/private/multi-timeframe/readiness?limit=50", "test-admin-token"
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "COLLECT_MORE_HISTORY")
+        self.assertFalse(payload["analysis_available"])
+        self.assertEqual(payload["timeframes"][2]["history_status"], "INSUFFICIENT")
 
     def test_multi_timeframe_rejects_excessive_window_before_fetch(self):
         with patch("backend.gomez_alpha.app.fetch_history_window") as history:
