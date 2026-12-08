@@ -92,3 +92,37 @@ document.getElementById("engine-filters").addEventListener("click",event=>{
  renderEngines(button.dataset.filter);
 });
 render(fallback);loadOverview();setInterval(loadOverview,30000);
+
+async function runPrivateCheck(kind){
+ const tokenField=document.getElementById("admin-token");
+ const token=tokenField.value.trim();
+ const status=document.getElementById("private-status");
+ const output=document.getElementById("private-output");
+ const readinessButton=document.getElementById("readiness-button");
+ const contextButton=document.getElementById("context-button");
+ if(!token){status.textContent="Enter the private admin token first.";return;}
+ const provider=document.getElementById("data-provider").value;
+ const limit=document.getElementById("history-window").value;
+ const route=kind==="readiness"?"/api/v1/private/multi-timeframe/readiness":"/api/v1/private/market-context";
+ readinessButton.disabled=true;contextButton.disabled=true;output.hidden=true;output.textContent="";
+ status.textContent=kind==="readiness"?"Checking stored H4/H1/M15 history…":"Calculating synchronized market context…";
+ try{
+  const response=await fetch(route+"?limit="+encodeURIComponent(limit)+"&provider="+encodeURIComponent(provider),{
+   method:"GET",cache:"no-store",headers:{"Authorization":"Bearer "+token,"Accept":"application/json"}
+  });
+  let payload={};try{payload=await response.json();}catch{}
+  output.textContent=JSON.stringify(payload,null,2);output.hidden=false;
+  if(!response.ok){status.textContent="Request returned HTTP "+response.status+" · "+(payload.status||payload.error||"review the report");return;}
+  if(kind==="readiness"){
+   status.textContent=payload.status+" · "+provider+" · freshness "+payload.freshness_status;
+  }else{
+   status.textContent=payload.status+" · "+provider+" · "+(payload.analysis?.overall_context||"context not available")+" · research only";
+  }
+ }catch(error){
+  status.textContent="Network error. Confirm the Render service is available and retry.";
+ }finally{
+  tokenField.value="";readinessButton.disabled=false;contextButton.disabled=false;
+ }
+}
+document.getElementById("readiness-button").addEventListener("click",()=>runPrivateCheck("readiness"));
+document.getElementById("context-button").addEventListener("click",()=>runPrivateCheck("context"));

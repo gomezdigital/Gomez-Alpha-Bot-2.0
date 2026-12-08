@@ -442,6 +442,10 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         if not self._authorized():
             return
         query = parse_qs(raw_query, keep_blank_values=True)
+        provider = query.get("provider", ["twelve_data"])[0].lower()
+        if provider not in {"twelve_data", "dukascopy"}:
+            self._send_json(400, {"error": "unsupported_provider"})
+            return
         try:
             h4_count = int(query.get("limit", ["50"])[0])
         except ValueError:
@@ -453,7 +457,7 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         required = {"H4": h4_count, "H1": h4_count * 4, "M15": h4_count * 16}
         try:
             batches = {
-                timeframe: fetch_history_window(timeframe, count, require_complete=False)
+                timeframe: fetch_history_window(timeframe, count, require_complete=False, provider=provider)
                 for timeframe, count in required.items()
             }
         except HistoryError:
@@ -477,7 +481,8 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
             return
         self._send_json(200, {
             "status": "analysis_ready",
-            "data_source": "Supabase historical candles",
+            "data_source": "Supabase provider-isolated historical candles",
+            "provider": provider,
             "window_policy": required,
             "research_only": True,
             "execution_enabled": False,

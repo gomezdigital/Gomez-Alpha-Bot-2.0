@@ -12,7 +12,7 @@
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">GA</div><div><strong>GOMEZ ALPHA</strong><span>INTELLIGENCE 2.0</span></div></div>
     <nav aria-label="Main navigation">
-      <a class="active" href="#overview">Overview</a><a href="#engines">Engines</a><a href="#milestones">Milestones</a><a href="#market">Market</a><a href="#research">Research</a><a href="#system">System</a>
+      <a class="active" href="#overview">Overview</a><a href="#engines">Engines</a><a href="#milestones">Milestones</a><a href="#market">Market</a><a href="#private-tools">Live checks</a><a href="#research">Research</a><a href="#system">System</a>
     </nav>
     <div class="sidebar-note"><span class="pulse-dot"></span><div><b>Research environment</b><small>No demo/live orders · execution disabled</small></div></div>
   </aside>
@@ -40,6 +40,18 @@
         <div class="analysis-row"><span>Live price</span><b>NOT DISPLAYED</b></div><div class="analysis-row"><span>Execution</span><b class="disabled-label">DISABLED</b></div>
       </article>
       <article class="panel"><div class="panel-heading"><div><p class="eyebrow">FUNDAMENTAL INTELLIGENCE</p><h2>News & calendar</h2></div><span class="tag muted">NOT CONNECTED</span></div><div class="status-box"><strong>Awaiting a verified source</strong><p>News and economic events will appear only after a permitted, timestamped data source is integrated.</p></div></article>
+    </section>
+    <section id="private-tools" class="panel private-panel">
+      <div class="panel-heading"><div><p class="eyebrow">AUTHENTICATED DATA VERIFICATION</p><h2>Private market checks</h2><p class="panel-sub">Check stored candle readiness or run synchronized H4/H1/M15 context using one selected provider.</p></div><span class="tag">PRIVATE API</span></div>
+      <div class="private-controls">
+        <div><label for="admin-token">Private admin token</label><input id="admin-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter your Render admin token"></div>
+        <div><label for="data-provider">History provider</label><select id="data-provider"><option value="twelve_data">Twelve Data</option><option value="dukascopy">Dukascopy</option></select></div>
+        <div><label for="history-window">H4 candles (H1 ×4 · M15 ×16)</label><select id="history-window"><option value="50">50 H4 · 200 H1 · 800 M15</option><option value="100">100 H4 · 400 H1 · 1,600 M15</option><option value="200">200 H4 · 800 H1 · 3,200 M15</option></select></div>
+      </div>
+      <div class="private-actions"><button id="readiness-button" class="action-button" type="button">Check data readiness</button><button id="context-button" class="action-button secondary" type="button">Analyze market context</button></div>
+      <p class="security-note">Security: token is held only while a request runs, sent in the Authorization header, and cleared immediately afterward. It is never saved in browser storage or placed in the URL. Use only over HTTPS.</p>
+      <div id="private-status" class="private-status" role="status" aria-live="polite">Ready. No private request has been made.</div>
+      <pre id="private-output" class="private-output" hidden></pre>
     </section>
     <section id="research" class="panel"><div class="panel-heading"><div><p class="eyebrow">RESEARCH GOVERNANCE</p><h2>Validation principles</h2></div><span class="tag">EVIDENCE FIRST</span></div>
       <div class="principle-grid"><article><b>Closed candles only</b><p>Indicators and context must use completed candles, not a forming bar.</p></article><article><b>Provider isolation</b><p>Twelve Data and Dukascopy history must remain explicitly separated.</p></article><article><b>Out-of-sample testing</b><p>Chronological and walk-forward results are evidence, not guarantees.</p></article><article><b>No execution</b><p>No automated demo or live orders. A backtest is not proof of profitability.</p></article></div>
