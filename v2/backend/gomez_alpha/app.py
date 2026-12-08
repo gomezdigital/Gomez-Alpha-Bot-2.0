@@ -16,6 +16,7 @@ from .private_console import intelligence_console_html
 from .history import HistoryError, fetch_history, fetch_history_window
 from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
+from .market_context import analyze_market_context
 
 DASHBOARD_DIR = Path(__file__).resolve().parents[2] / "dashboard"
 
@@ -96,6 +97,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/v1/private/multi-timeframe":
             self._private_multi_timeframe(request.query)
+            return
+        if path == "/api/v1/private/market-context":
+            self._private_market_context(request.query)
             return
 
         static_files = {
@@ -362,6 +366,53 @@ finally{token.value="";readinessButton.disabled=false;button.disabled=false}
             "analysis": result.to_dict(),
         })
 
+    def _private_market_context(self, raw_query: str) -> None:
+        """Return integrated descriptive context only when all requested history is present."""
+        if not self._authorized():
+            return
+        query = parse_qs(raw_query, keep_blank_values=True)
+        try:
+            h4_count = int(query.get("limit", ["50"])[0])
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return
+        if not 50 <= h4_count <= 250:
+            self._send_json(400, {"error": "limit_out_of_range", "minimum": 50, "maximum": 250})
+            return
+        required = {"H4": h4_count, "H1": h4_count * 4, "M15": h4_count * 16}
+        try:
+            batches = {
+                timeframe: fetch_history_window(timeframe, count, require_complete=False)
+                for timeframe, count in required.items()
+            }
+        except HistoryError:
+            self._send_json(503, {"error": "historical_data_unavailable"})
+            return
+        actual = {timeframe: len(batch.candles) for timeframe, batch in batches.items()}
+        if any(actual[timeframe] < required[timeframe] for timeframe in required):
+            self._send_json(409, {
+                "status": "COLLECT_MORE_HISTORY",
+                "analysis_available": False,
+                "required_candles": required,
+                "stored_candles": actual,
+                "execution_enabled": False,
+                "next_step": "Collect the missing closed candles, then retry market context analysis.",
+            })
+            return
+        try:
+            result = analyze_market_context(batches)
+        except ValueError:
+            self._send_json(422, {"error": "invalid_or_unsynchronized_market_history"})
+            return
+        self._send_json(200, {
+            "status": "analysis_ready",
+            "data_source": "Supabase historical candles",
+            "window_policy": required,
+            "research_only": True,
+            "execution_enabled": False,
+            "freshness": assess_freshness(result.timeframe_contexts),
+            "analysis": result.to_dict(),
+        })
     def _private_market_data(self, raw_query: str) -> None:
         if not self._authorized():
             return
