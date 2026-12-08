@@ -54,6 +54,14 @@ class HistoryAdapterTests(unittest.TestCase):
         self.assertEqual(batch.source, "Twelve Data")
         self.assertEqual(fetch.call_count, 3)
 
+    def test_paginated_window_rejects_short_history(self):
+        candle = Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        1.08, 1.09, 1.07, 1.085, True, "Twelve Data")
+        page = CandleBatch("EURUSD", "M15", "Twelve Data", datetime.now(timezone.utc), (candle,))
+        with patch("backend.gomez_alpha.history.fetch_history", return_value=page):
+            with self.assertRaises(HistoryError):
+                fetch_history_window("M15", total_limit=2, page_size=2)
+
     def test_paginated_window_rejects_mixed_provider_labels(self):
         first = Candle("EURUSD", "M15", datetime(2026, 1, 1, tzinfo=timezone.utc),
                        1.08, 1.09, 1.07, 1.085, True, "Provider A")
