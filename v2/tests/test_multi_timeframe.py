@@ -87,6 +87,20 @@ class MultiTimeframeTests(unittest.TestCase):
         self.assertEqual(baseline.timeframe_contexts, revised.timeframe_contexts)
         self.assertEqual(baseline.alignment, revised.alignment)
 
+    def test_rejects_mixed_providers_across_timeframes(self):
+        batches = three()
+        h1 = batches["H1"]
+        changed = tuple(
+            Candle(c.instrument, c.timeframe, c.timestamp_utc, c.open, c.high,
+                   c.low, c.close, c.is_closed, "other-provider")
+            for c in h1.candles
+        )
+        batches["H1"] = CandleBatch(
+            "EURUSD", "H1", "other-provider", h1.collected_at_utc, changed
+        )
+        with self.assertRaises(MarketDataError):
+            analyze_multi_timeframe(batches)
+
     def test_rejects_unaligned_candle_timestamp(self):
         batches = three()
         original = batches["M15"].candles
