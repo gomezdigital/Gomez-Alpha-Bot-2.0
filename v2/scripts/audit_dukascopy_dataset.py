@@ -4,7 +4,10 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-try:\n    from .ingest_dukascopy_history import read_candles\nexcept ImportError:  # Direct script execution from v2/scripts.\n    from ingest_dukascopy_history import read_candles
+try:
+    from .ingest_dukascopy_history import read_candles
+except ImportError:  # Direct script execution from v2/scripts.
+    from ingest_dukascopy_history import read_candles
 
 REQUIREMENTS = {"H4": 50, "H1": 200, "M15": 800}
 MINUTES = {"H4": 240, "H1": 60, "M15": 15}
