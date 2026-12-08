@@ -47,6 +47,8 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
             close=float(row["close"]), is_closed=row["is_closed"] is True,
             source=str(row["provider"]),
         ) for row in payload["candles"])
+        if not candles:
+            raise HistoryError("history response contains no candles")
         batch = CandleBatch(
             instrument="EURUSD", timeframe=timeframe, source=candles[0].source,
             collected_at_utc=datetime.now(timezone.utc), candles=candles,
