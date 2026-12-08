@@ -53,7 +53,7 @@ class OverviewTests(unittest.TestCase):
         self.assertIn(EngineState.IMPLEMENTED.value, states)
         self.assertIn(EngineState.PENDING_DEPLOYMENT.value, states)
         self.assertIn(EngineState.NOT_IMPLEMENTED.value, states)
-        self.assertEqual(payload["milestones"][-1]["state"], "IN_REVIEW")
+        self.assertEqual(payload["milestones"][-1]["state"], "PENDING_DEPLOYMENT")
         self.assertTrue(any(engine["name"] == "Rolling Walk-Forward Engine"
                             for engine in payload["engines"]))
 
