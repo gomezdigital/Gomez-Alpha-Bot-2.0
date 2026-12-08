@@ -69,6 +69,10 @@ def analyze_multi_timeframe(batches: dict[str, CandleBatch]) -> MultiTimeframeAn
     if set(batches) != set(REQUIRED_TIMEFRAMES):
         raise MarketDataError("exactly H4, H1 and M15 batches are required")
 
+    sources = {batches[timeframe].source for timeframe in REQUIRED_TIMEFRAMES}
+    if len(sources) != 1:
+        raise MarketDataError("all timeframes must use the same market-data provider")
+
     for timeframe in REQUIRED_TIMEFRAMES:
         batch = batches[timeframe]
         batch.validate(minimum_count=MINIMUM_CANDLES)
