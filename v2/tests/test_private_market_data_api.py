@@ -89,5 +89,37 @@ class PrivateMarketDataApiTests(unittest.TestCase):
         self.assertNotIn(secret_detail, json.dumps(payload))
 
 
+
+    def test_market_context_forwards_explicit_dukascopy_provider(self):
+        from types import SimpleNamespace
+        batches = {
+            "H4": SimpleNamespace(candles=[None] * 50, source="Dukascopy"),
+            "H1": SimpleNamespace(candles=[None] * 200, source="Dukascopy"),
+            "M15": SimpleNamespace(candles=[None] * 800, source="Dukascopy"),
+        }
+        report = SimpleNamespace(timeframe_contexts=(), to_dict=lambda: {"overall_context": "MIXED_OR_TRANSITIONAL"})
+        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=lambda tf, count, **kwargs: batches[tf]) as fetch, \
+             patch("backend.gomez_alpha.app.analyze_market_context", return_value=report), \
+             patch("backend.gomez_alpha.app.assess_freshness", return_value={"status": "UNKNOWN"}):
+            status, payload = self.request(
+                "/api/v1/private/market-context?limit=50&provider=dukascopy",
+                token="test-admin-token",
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["provider"], "dukascopy")
+        self.assertEqual(payload["analysis"]["overall_context"], "MIXED_OR_TRANSITIONAL")
+        self.assertEqual(fetch.call_count, 3)
+        self.assertTrue(all(call.kwargs["provider"] == "dukascopy" for call in fetch.call_args_list))
+
+    def test_market_context_rejects_unknown_provider(self):
+        with patch("backend.gomez_alpha.app.fetch_history_window") as fetch:
+            status, payload = self.request(
+                "/api/v1/private/market-context?provider=unknown",
+                token="test-admin-token",
+            )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["error"], "unsupported_provider")
+        fetch.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
