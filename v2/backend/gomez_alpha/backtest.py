@@ -89,7 +89,8 @@ def _max_drawdown(trades: Sequence[BacktestTrade]) -> float:
 
 
 def run_ema_crossover_backtest(
-    batch: CandleBatch, config: BacktestConfig | None = None
+    batch: CandleBatch, config: BacktestConfig | None = None,
+    *, evaluation_start_index: int = 0, evaluation_end_index: int | None = None,
 ) -> BacktestResult:
     """Run a one-position EMA crossover simulation on closed EURUSD candles.
 
@@ -102,6 +103,13 @@ def run_ema_crossover_backtest(
     if batch.timeframe != "M15":
         raise MarketDataError("baseline backtest is restricted to M15")
     candles = batch.candles
+    end_index = len(candles) if evaluation_end_index is None else evaluation_end_index
+    if not isinstance(evaluation_start_index, int) or not isinstance(end_index, int):
+        raise ValueError("evaluation boundaries must be integers")
+    if evaluation_start_index < 0 or end_index > len(candles) or end_index - evaluation_start_index < 2:
+        raise ValueError("evaluation window must contain at least two in-range candles")
+    if evaluation_start_index < settings.slow_period:
+        raise ValueError("evaluation start requires a complete EMA warmup prefix")
     closes = [c.close for c in candles]
     fast = _ema_series(closes, settings.fast_period)
     slow = _ema_series(closes, settings.slow_period)
@@ -112,7 +120,7 @@ def run_ema_crossover_backtest(
     entry_index = -1
     entry_price = 0.0
 
-    for signal_index in range(1, len(candles) - 1):
+    for signal_index in range(max(1, evaluation_start_index), end_index - 1):
         if fast[signal_index] is None or slow[signal_index] is None:
             continue
         if fast[signal_index - 1] is None or slow[signal_index - 1] is None:
@@ -145,7 +153,7 @@ def run_ema_crossover_backtest(
             entry_price = fill.open
 
     if position:
-        last_index = len(candles) - 1
+        last_index = end_index - 1
         last = candles[last_index]
         gross = position * (last.close - entry_price) / settings.pip_size
         net = gross - round_trip_cost
@@ -168,7 +176,7 @@ def run_ema_crossover_backtest(
     count = len(trades)
     return BacktestResult(
         instrument=batch.instrument, timeframe=batch.timeframe,
-        candle_count=len(candles), config=asdict(settings),
+        candle_count=end_index - evaluation_start_index, config=asdict(settings),
         trade_count=count, wins=wins, losses=losses,
         win_rate_pct=round(wins / count * 100, 2) if count else 0.0,
         gross_profit_pips=round(gross_profit, 2),
