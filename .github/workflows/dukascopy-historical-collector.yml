@@ -82,6 +82,15 @@ jobs:
               > "ingestion-reports/$TF-validation.json"
           done
 
+      - name: Audit synchronized H4 H1 M15 dataset coverage
+        working-directory: v2
+        run: |
+          python scripts/audit_dukascopy_dataset.py \
+            --h4 "../download/eurusd-h4-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv" \
+            --h1 "../download/eurusd-h1-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv" \
+            --m15 "../download/eurusd-m15-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv" \
+            --output ../ingestion-reports/dataset-readiness.json
+
       - name: Verify upload secrets are configured
         if: ${{ inputs.upload_to_supabase }}
         env:
