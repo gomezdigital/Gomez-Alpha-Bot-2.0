@@ -10,6 +10,8 @@ from .config import Settings
 from .models import build_overview
 from .market_analysis import analyze_market
 from .multi_timeframe import analyze_multi_timeframe
+from .data_freshness import assess_freshness
+from .private_console import intelligence_console_html
 from .history import HistoryError, fetch_history
 from .supabase_ingest import StorageError, persist_batch
 from .twelve_data import ProviderError, fetch_candles
@@ -67,6 +69,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = request.path
         if path == "/collect":
             self._collection_console()
+            return
+        if path == "/intelligence":
+            page = intelligence_console_html()
+            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
             return
         if path == "/api/v1/health":
             self._send_json(200, {"status": "ok", "service": "dashboard-api",
@@ -249,6 +255,7 @@ finally{token.value="";button.disabled=false}
             "method": "EMA20/EMA50 alignment plus confirmed swing structure",
             "research_only": True,
             "execution_enabled": False,
+            "freshness": assess_freshness(result.timeframe_contexts),
             "analysis": result.to_dict(),
         })
 
