@@ -82,8 +82,8 @@ def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500)
         before = page.candles[0].timestamp_utc.isoformat()
 
     candles = tuple(candle for page in reversed(pages) for candle in page)
-    if not candles:
-        raise HistoryError("no historical candles available")
+    if len(candles) < total_limit:
+        raise HistoryError(f"insufficient stored history: requested {total_limit}, received {len(candles)}")
     batch = CandleBatch(
         instrument="EURUSD",
         timeframe=timeframe,
