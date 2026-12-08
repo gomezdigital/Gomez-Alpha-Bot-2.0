@@ -226,5 +226,47 @@ class PrivateHistoryApiTests(unittest.TestCase):
         self.assertEqual(payload["error"], "insufficient_or_invalid_history")
 
 
+
+    def test_market_context_endpoint_requires_authentication(self):
+        status, payload = self.request("/api/v1/private/market-context")
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"], "unauthorized")
+
+    def test_market_context_returns_missing_history_counts_without_analysis(self):
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc)
+        def batch(count):
+            return SimpleNamespace(candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)))
+        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch(50), batch(99), batch(148)]) as history, \\
+             patch("backend.gomez_alpha.app.analyze_market_context") as analyze:
+            status, payload = self.request("/api/v1/private/market-context?limit=50", "test-admin-token")
+        self.assertEqual(status, 409)
+        self.assertEqual(payload["status"], "COLLECT_MORE_HISTORY")
+        self.assertEqual(payload["stored_candles"], {"H4": 50, "H1": 99, "M15": 148})
+        self.assertFalse(payload["analysis_available"])
+        analyze.assert_not_called()
+        self.assertEqual([call.args[:2] for call in history.call_args_list], [("H4",50),("H1",200),("M15",800)])
+
+    def test_market_context_returns_integrated_analysis_when_history_complete(self):
+        from types import SimpleNamespace
+        now = datetime.now(timezone.utc)
+        def batch(tf, count):
+            return SimpleNamespace(timeframe=tf, candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)))
+        fake = SimpleNamespace(timeframe_contexts=(), to_dict=lambda: {"overall_context":"BULLISH"})
+        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch("H4",50),batch("H1",200),batch("M15",800)]), \\
+             patch("backend.gomez_alpha.app.analyze_market_context", return_value=fake) as analyze:
+            status, payload = self.request("/api/v1/private/market-context?limit=50", "test-admin-token")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "analysis_ready")
+        self.assertFalse(payload["execution_enabled"])
+        self.assertEqual(payload["analysis"]["overall_context"], "BULLISH")
+        analyze.assert_called_once()
+
+    def test_market_context_rejects_invalid_window_before_fetch(self):
+        with patch("backend.gomez_alpha.app.fetch_history_window") as history:
+            status, payload = self.request("/api/v1/private/market-context?limit=20", "test-admin-token")
+        self.assertEqual(status, 400)
+        history.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
