@@ -25,8 +25,8 @@ def fetch_candles(timeframe: str, outputsize: int = 100, api_key: str | None = N
         raise ProviderError("TWELVE_DATA_API_KEY is not configured on the server")
     if timeframe not in INTERVALS:
         raise ProviderError("timeframe must be M15, H1 or H4")
-    if not 1 <= outputsize <= 500:
-        raise ProviderError("outputsize must be between 1 and 500")
+    if not 1 <= outputsize <= 5000:
+        raise ProviderError("outputsize must be between 1 and 5000")
 
     query = urlencode({
         "symbol": "EUR/USD",
