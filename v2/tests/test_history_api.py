@@ -33,6 +33,7 @@ class HistoryAdapterTests(unittest.TestCase):
         self.assertEqual(batch.instrument, "EURUSD")
         self.assertEqual(len(batch.candles), 1)
         self.assertTrue(batch.candles[0].is_closed)
+        self.assertIn("provider=twelve_data", mocked.call_args.args[0].full_url)
 
     def test_paginated_window_is_chronological_and_complete(self):
         candles = [
@@ -41,13 +42,14 @@ class HistoryAdapterTests(unittest.TestCase):
             for i in range(5)
         ]
         pages = [candles[3:5], candles[1:3], candles[0:1]]
-        def page_side_effect(timeframe, limit, before=None):
+        def page_side_effect(timeframe, limit, before=None, provider="twelve_data"):
+            self.assertEqual(provider, "dukascopy")
             selected = pages.pop(0)
             return CandleBatch(
                 "EURUSD", timeframe, "Twelve Data", datetime.now(timezone.utc), tuple(selected)
             )
         with patch("backend.gomez_alpha.history.fetch_history", side_effect=page_side_effect) as fetch:
-            batch = fetch_history_window("M15", total_limit=5, page_size=2)
+            batch = fetch_history_window("M15", total_limit=5, page_size=2, provider="dukascopy")
         self.assertEqual(len(batch.candles), 5)
         self.assertEqual([c.timestamp_utc for c in batch.candles],
                          [c.timestamp_utc for c in candles])
@@ -84,6 +86,11 @@ class HistoryAdapterTests(unittest.TestCase):
         with patch("backend.gomez_alpha.history.fetch_history", side_effect=pages):
             with self.assertRaises(HistoryError):
                 fetch_history_window("M15", total_limit=2, page_size=1)
+
+
+    def test_rejects_unknown_provider_before_network(self):
+        with self.assertRaises(HistoryError):
+            fetch_history("M15", 10, provider="mixed")
 
     def test_rejects_unsupported_timeframe_before_network(self):
         with self.assertRaises(HistoryError):
@@ -200,8 +207,8 @@ class PrivateHistoryApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload["window_policy"], {"H4": 50, "H1": 200, "M15": 800})
         self.assertEqual(
-            [(call.args[0], call.args[1]) for call in history.call_args_list],
-            [("H4", 50), ("H1", 200), ("M15", 800)],
+            [(call.args[0], call.args[1], call.kwargs["provider"]) for call in history.call_args_list],
+            [("H4", 50, "twelve_data"), ("H1", 200, "twelve_data"), ("M15", 800, "twelve_data")],
         )
 
     def test_multi_timeframe_readiness_reports_required_coverage(self):

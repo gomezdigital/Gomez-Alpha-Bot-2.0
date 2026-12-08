@@ -13,7 +13,7 @@ class HistoryError(RuntimeError):
     """Raised when historical market data cannot be retrieved or validated."""
 
 
-def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, timeout: int = 20) -> CandleBatch:
+def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, timeout: int = 20, provider: str = "twelve_data") -> CandleBatch:
     if timeframe not in {"M15", "H1", "H4"}:
         raise HistoryError("unsupported timeframe")
     if not 1 <= limit <= 500:
@@ -22,7 +22,9 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
     token = os.environ.get("GOMEZ_ADMIN_TOKEN", "")
     if not endpoint or not token:
         raise HistoryError("historical storage is not configured")
-    params = {"timeframe": timeframe, "limit": str(limit)}
+    if provider not in {"twelve_data", "dukascopy"}:
+        raise HistoryError("unsupported historical provider")
+    params = {"timeframe": timeframe, "limit": str(limit), "provider": provider}
     if before:
         params["before"] = before
     request = Request(
@@ -61,7 +63,7 @@ def fetch_history(timeframe: str, limit: int = 100, before: str | None = None, t
 
 
 def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500,
-                         require_complete: bool = True) -> CandleBatch:
+                         require_complete: bool = True, provider: str = "twelve_data") -> CandleBatch:
     """Fetch a contiguous newest history window across bounded database pages."""
     if not 1 <= total_limit <= 5000:
         raise HistoryError("history window must be between 1 and 5000 candles")
@@ -73,7 +75,7 @@ def fetch_history_window(timeframe: str, total_limit: int, page_size: int = 500,
     remaining = total_limit
     while remaining > 0:
         requested = min(page_size, remaining)
-        page = fetch_history(timeframe, requested, before)
+        page = fetch_history(timeframe, requested, before, provider=provider)
         if not page.candles:
             break
         pages.append(page.candles)

@@ -309,6 +309,10 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         if not self._authorized():
             return
         query = parse_qs(raw_query, keep_blank_values=True)
+        provider = query.get("provider", ["twelve_data"])[0].lower()
+        if provider not in {"twelve_data", "dukascopy"}:
+            self._send_json(400, {"error": "unsupported_provider"})
+            return
         try:
             h4_count = int(query.get("limit", ["50"])[0])
         except ValueError:
@@ -327,7 +331,7 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         for timeframe in ("H4", "H1", "M15"):
             try:
                 batch = fetch_history_window(
-                    timeframe, required[timeframe], require_complete=False
+                    timeframe, required[timeframe], require_complete=False, provider=provider
                 )
                 count = len(batch.candles)
                 sources.add(batch.source)
@@ -371,6 +375,7 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
             status = "COLLECT_MORE_HISTORY"
         self._send_json(200, {
             "status": status,
+            "provider_requested": provider,
             "analysis_available": status == "READY_FOR_HISTORICAL_ANALYSIS",
             "source_consistent": source_consistent,
             "freshness_status": "FRESH" if all_fresh else "STALE_OR_UNKNOWN",
@@ -392,6 +397,10 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
             return
         query = parse_qs(raw_query, keep_blank_values=True)
         raw_limit = query.get("limit", ["50"])[0]
+        provider = query.get("provider", ["twelve_data"])[0].lower()
+        if provider not in {"twelve_data", "dukascopy"}:
+            self._send_json(400, {"error": "unsupported_provider"})
+            return
         try:
             limit = int(raw_limit)
         except ValueError:
@@ -405,9 +414,9 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
         # Pagination keeps each database request at or below the 500-row cap.
         try:
             batches = {
-                "H4": fetch_history_window("H4", limit),
-                "H1": fetch_history_window("H1", limit * 4),
-                "M15": fetch_history_window("M15", limit * 16),
+                "H4": fetch_history_window("H4", limit, provider=provider),
+                "H1": fetch_history_window("H1", limit * 4, provider=provider),
+                "M15": fetch_history_window("M15", limit * 16, provider=provider),
             }
             result = analyze_multi_timeframe(batches)
         except HistoryError:
@@ -418,7 +427,8 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
             return
         self._send_json(200, {
             "status": "analysis_ready",
-            "data_source": "Supabase historical candles",
+            "data_source": "Supabase provider-isolated historical candles",
+            "provider": provider,
             "method": "EMA20/EMA50 alignment plus confirmed swing structure",
             "window_policy": {"H4": limit, "H1": limit * 4, "M15": limit * 16},
             "research_only": True,
