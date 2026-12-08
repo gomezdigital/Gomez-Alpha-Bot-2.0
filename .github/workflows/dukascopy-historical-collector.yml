@@ -1,0 +1,117 @@
+name: Gomez Alpha Dukascopy historical collector
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "UTC start date (YYYY-MM-DD); blank = 14 days ago"
+        required: false
+        default: ""
+        type: string
+      end_date:
+        description: "UTC end date, exclusive (YYYY-MM-DD); blank = today"
+        required: false
+        default: ""
+        type: string
+      upload_to_supabase:
+        description: "Upload validated candles (requires deployed migration/function and GitHub secrets)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate bounded UTC date range
+        id: dates
+        env:
+          INPUT_START: ${{ inputs.start_date }}
+          INPUT_END: ${{ inputs.end_date }}
+        run: |
+          END="${INPUT_END:-$(date -u +%F)}"
+          START="${INPUT_START:-$(date -u -d '14 days ago' +%F)}"
+          python - "$START" "$END" <<'PY'
+          from datetime import date
+          import sys
+          start, end = map(date.fromisoformat, sys.argv[1:])
+          if end <= start:
+              raise SystemExit("end_date must be later than start_date")
+          if (end - start).days > 31:
+              raise SystemExit("This collector is deliberately bounded to 31 days per run.")
+          PY
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          echo "end=$END" >> "$GITHUB_OUTPUT"
+          echo "Collecting UTC range $START to $END (end exclusive)."
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Dukascopy bid candles for all three timeframes
+        env:
+          START: ${{ steps.dates.outputs.start }}
+          END: ${{ steps.dates.outputs.end }}
+        run: |
+          mkdir -p download ingestion-reports
+          for TF in m15 h1 h4; do
+            npx --yes dukascopy-node@1.52.0 \
+              -i eurusd -from "$START" -to "$END" -t "$TF" \
+              -f csv -p bid --directory download --retries 3
+          done
+
+      - name: Validate and dry-run ingestion batches
+        run: |
+          for TF in M15 H1 H4; do
+            LOWER=$(echo "$TF" | tr '[:upper:]' '[:lower:]')
+            FILE="download/eurusd-$LOWER-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv"
+            python v2/scripts/ingest_dukascopy_history.py --timeframe "$TF" --csv "$FILE" --dry-run \
+              > "ingestion-reports/$TF-validation.json"
+          done
+
+      - name: Verify upload secrets are configured
+        if: ${{ inputs.upload_to_supabase }}
+        env:
+          INGEST_TOKEN: ${{ secrets.GOMEZ_INGEST_TOKEN }}
+        run: |
+          if [ -z "$INGEST_TOKEN" ]; then
+            echo "::error::Add GOMEZ_INGEST_TOKEN to GitHub Actions secrets before enabling upload."
+            exit 1
+          fi
+
+      - name: Upload validated history to provider-isolated Supabase storage
+        if: ${{ inputs.upload_to_supabase }}
+        env:
+          GOMEZ_INGEST_TOKEN: ${{ secrets.GOMEZ_INGEST_TOKEN }}
+          SUPABASE_INGEST_URL: "https://hliwunnrjrzyhorekqwv.supabase.co/functions/v1/ingest-historical-market-data"
+        run: |
+          for TF in M15 H1 H4; do
+            LOWER=$(echo "$TF" | tr '[:upper:]' '[:lower:]')
+            FILE="download/eurusd-$LOWER-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv"
+            python v2/scripts/ingest_dukascopy_history.py --timeframe "$TF" --csv "$FILE" \
+              > "ingestion-reports/$TF-upload.json"
+          done
+
+      - name: Upload raw data and ingestion reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gomez-alpha-dukascopy-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}
+          path: |
+            download/*.csv
+            ingestion-reports/*.json
+          if-no-files-found: warn
+          retention-days: 30
