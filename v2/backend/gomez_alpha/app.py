@@ -136,9 +136,10 @@ main{width:min(100%,520px);background:#121d28;border:1px solid #344352;border-ra
 <button id="run">Collect and save candles</button><div id="result" role="status" aria-live="polite">Ready. No data has been collected yet.</div>
 <label for="h4window">H4 history window</label><select id="h4window"><option selected>50</option><option>100</option><option>150</option><option>200</option><option>250</option></select>
 <button id="readiness" type="button">Check H4/H1/M15 data readiness</button><div id="readinessResult" role="status" aria-live="polite">Check whether enough synchronized history is stored before analysis.</div>
+<label>Integrated market context</label><button id="analyzeContext" type="button">Analyze H4/H1/M15 market context</button><div id="contextResult" role="status" aria-live="polite">Analysis runs only when all required closed-candle history is available.</div>
 <p class="warning">Security: use this only over HTTPS. The token is held temporarily in this page's memory, sent in an Authorization header, and cleared after the request. It is not saved in local storage.</p>
 </main><script>
-const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result"),readinessButton=document.getElementById("readiness"),readinessResult=document.getElementById("readinessResult");
+const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result"),readinessButton=document.getElementById("readiness"),readinessResult=document.getElementById("readinessResult"),contextButton=document.getElementById("analyzeContext"),contextResult=document.getElementById("contextResult");
 button.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){result.textContent="Enter your private token first.";return}
 button.disabled=true;result.textContent="Requesting live candles and saving to Supabase…";
 try{const response=await fetch("/api/v1/private/collect?timeframe="+encodeURIComponent(document.getElementById("tf").value)+"&limit="+encodeURIComponent(document.getElementById("limit").value),{method:"POST",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
@@ -152,6 +153,14 @@ try{const size=document.getElementById("h4window").value;const response=await fe
 let data={};try{data=await response.json()}catch{};readinessResult.textContent=response.ok?JSON.stringify(data,null,2):"Readiness check failed ("+response.status+"): "+(data.error||"unknown_error");
 }catch(e){readinessResult.textContent="Network error. Check connection and try again."}
 finally{token.value="";readinessButton.disabled=false;button.disabled=false}
+});
+
+contextButton.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){contextResult.textContent="Enter your private token first.";return}
+contextButton.disabled=true;button.disabled=true;readinessButton.disabled=true;contextResult.textContent="Loading stored H4/H1/M15 candles and running the market intelligence engines…";
+try{const size=document.getElementById("h4window").value;const response=await fetch("/api/v1/private/market-context?limit="+encodeURIComponent(size),{method:"GET",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
+let data={};try{data=await response.json()}catch{};contextResult.textContent=JSON.stringify(data,null,2);
+}catch(e){contextResult.textContent="Network error. Check connection and try again."}
+finally{token.value="";contextButton.disabled=false;button.disabled=false;readinessButton.disabled=false}
 });
 </script></body></html>"""
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")

@@ -125,6 +125,8 @@ class PrivateHistoryApiTests(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertIn("Check H4/H1/M15 data readiness", body)
         self.assertIn("/api/v1/private/multi-timeframe/readiness", body)
+        self.assertIn("Analyze H4/H1/M15 market context", body)
+        self.assertIn("/api/v1/private/market-context", body)
 
     def test_history_requires_authentication(self):
         status, payload = self.request("/api/v1/private/history")
