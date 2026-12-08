@@ -7,8 +7,8 @@ from backend.gomez_alpha.historical_csv import (
 
 
 CSV = """timestamp,open,high,low,close
-1796102400000,1.0800,1.0810,1.0790,1.0805
-1796103300000,1.0805,1.0820,1.0800,1.0815
+1796688000000,1.0800,1.0810,1.0790,1.0805
+1796688900000,1.0805,1.0820,1.0800,1.0815
 """
 
 
@@ -25,13 +25,13 @@ class HistoricalCsvImportTests(unittest.TestCase):
         self.assertLess(batch.candles[0].timestamp_utc, batch.candles[1].timestamp_utc)
 
     def test_rejects_duplicate_timestamps(self):
-        rows = CSV + "1796102400000,1.08,1.081,1.079,1.0805\n"
+        rows = CSV + "1796688000000,1.08,1.081,1.079,1.0805\n"
         with self.assertRaisesRegex(HistoricalImportError, "duplicate"):
             import_m15_csv(rows)
 
     def test_rejects_missing_columns(self):
         with self.assertRaises(HistoricalImportError):
-            import_m15_csv("timestamp,open,close\n1796102400000,1.08,1.08")
+            import_m15_csv("timestamp,open,close\n1796688000000,1.08,1.08")
 
     def test_rejects_non_quarter_hour_timestamp(self):
         with self.assertRaisesRegex(HistoricalImportError, "aligned"):
@@ -39,16 +39,16 @@ class HistoricalCsvImportTests(unittest.TestCase):
 
     def test_rejects_invalid_ohlc(self):
         with self.assertRaises(HistoricalImportError):
-            import_m15_csv("timestamp,open,high,low,close\n1796102400000,1.08,1.07,1.079,1.08")
+            import_m15_csv("timestamp,open,high,low,close\n1796688000000,1.08,1.07,1.079,1.08")
 
     def test_quality_report_counts_short_gaps(self):
-        rows = "timestamp,open,high,low,close\n1796102400000,1.08,1.081,1.079,1.0805\n1796104200000,1.0805,1.082,1.08,1.0815\n"
+        rows = "timestamp,open,high,low,close\n1796688000000,1.08,1.081,1.079,1.0805\n1796689800000,1.0805,1.082,1.08,1.0815\n"
         report = assess_historical_quality(import_m15_csv(rows))
         self.assertEqual(report["potential_gap_count"], 1)
         self.assertEqual(report["potential_missing_intervals"][0]["missing_intervals_estimate"], 1)
 
     def test_weekend_sized_closure_is_not_flagged_as_intraday_gap(self):
-        rows = "timestamp,open,high,low,close\n1796102400000,1.08,1.081,1.079,1.0805\n1796192400000,1.0805,1.082,1.08,1.0815\n"
+        rows = "timestamp,open,high,low,close\n1796688000000,1.08,1.081,1.079,1.0805\n1796778000000,1.0805,1.082,1.08,1.0815\n"
         report = assess_historical_quality(import_m15_csv(rows))
         self.assertEqual(report["potential_gap_count"], 0)
 
