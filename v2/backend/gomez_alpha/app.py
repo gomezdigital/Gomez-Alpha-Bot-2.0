@@ -133,13 +133,13 @@ main{width:min(100%,520px);background:#121d28;border:1px solid #344352;border-ra
 <label for="token">Private admin token</label><input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Enter your Render GOMEZ_ADMIN_TOKEN">
 <label for="tf">Timeframe</label><select id="tf"><option>M15</option><option>H1</option><option>H4</option></select>
 <label for="limit">Maximum candles</label><select id="limit"><option>25</option><option>50</option><option selected>100</option></select>
-<button id="run">Collect and save candles</button><div id="result" role="status" aria-live="polite">Ready. No data has been collected yet.</div>
-<label for="h4window">H4 history window</label><select id="h4window"><option selected>50</option><option>100</option><option>150</option><option>200</option><option>250</option></select>
+<button id="run">Collect latest candles</button><div id="result" role="status" aria-live="polite">Ready. No data has been collected yet.</div>
+<label for="backfillTf">Historical backfill timeframe</label><select id="backfillTf"><option>M15</option><option>H1</option><option>H4</option></select><label for="backfillLimit">Maximum closed candles to backfill</label><select id="backfillLimit"><option value="800" selected>800 (M15)</option><option value="200">200 (H1)</option><option value="50">50 (H4)</option></select><button id="backfill" type="button">Backfill historical candles</button><div id="backfillResult" role="status" aria-live="polite">Backfill missing history in bounded batches. Existing candles are not overwritten.</div><label for="h4window">H4 history window</label><select id="h4window"><option selected>50</option><option>100</option><option>150</option><option>200</option><option>250</option></select>
 <button id="readiness" type="button">Check H4/H1/M15 data readiness</button><div id="readinessResult" role="status" aria-live="polite">Check whether enough synchronized history is stored before analysis.</div>
 <label>Integrated market context</label><button id="analyzeContext" type="button">Analyze H4/H1/M15 market context</button><div id="contextResult" role="status" aria-live="polite">Analysis runs only when all required closed-candle history is available.</div>
 <p class="warning">Security: use this only over HTTPS. The token is held temporarily in this page's memory, sent in an Authorization header, and cleared after the request. It is not saved in local storage.</p>
 </main><script>
-const token=document.getElementById("token"),button=document.getElementById("run"),result=document.getElementById("result"),readinessButton=document.getElementById("readiness"),readinessResult=document.getElementById("readinessResult"),contextButton=document.getElementById("analyzeContext"),contextResult=document.getElementById("contextResult");
+const token=document.getElementById("token"),backfillButton=document.getElementById("backfill"),backfillResult=document.getElementById("backfillResult"),button=document.getElementById("run"),result=document.getElementById("result"),readinessButton=document.getElementById("readiness"),readinessResult=document.getElementById("readinessResult"),contextButton=document.getElementById("analyzeContext"),contextResult=document.getElementById("contextResult");
 button.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){result.textContent="Enter your private token first.";return}
 button.disabled=true;result.textContent="Requesting live candles and saving to Supabase…";
 try{const response=await fetch("/api/v1/private/collect?timeframe="+encodeURIComponent(document.getElementById("tf").value)+"&limit="+encodeURIComponent(document.getElementById("limit").value),{method:"POST",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
@@ -147,6 +147,8 @@ let data={};try{data=await response.json()}catch{};result.textContent=response.o
 }catch(e){result.textContent="Network error. Check connection and try again."}
 finally{token.value="";button.disabled=false}
 });
+
+backfillButton.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){backfillResult.textContent="Enter your private token first.";return}const tf=document.getElementById("backfillTf").value;const limit=tf==="M15"?"800":tf==="H1"?"200":"50";if(!confirm("Fetch up to "+limit+" closed "+tf+" candles from Twelve Data and store them? This uses API credits."))return;backfillButton.disabled=true;button.disabled=true;readinessButton.disabled=true;contextButton.disabled=true;backfillResult.textContent="Fetching historical "+tf+" candles and storing in safe batches…";try{const response=await fetch("/api/v1/private/backfill?timeframe="+encodeURIComponent(tf)+"&limit="+limit,{method:"POST",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});let data={};try{data=await response.json()}catch{}backfillResult.textContent=JSON.stringify(data,null,2)}catch(e){backfillResult.textContent="Network error. Check connection and retry; completed inserts are safe to retry."}finally{token.value="";backfillButton.disabled=false;button.disabled=false;readinessButton.disabled=false;contextButton.disabled=false}});document.getElementById("backfillTf").addEventListener("change",()=>{const tf=document.getElementById("backfillTf").value;document.getElementById("backfillLimit").value=tf==="M15"?"800":tf==="H1"?"200":"50"});
 readinessButton.addEventListener("click",async()=>{const secret=token.value.trim();if(!secret){readinessResult.textContent="Enter your private token first.";return}
 readinessButton.disabled=true;button.disabled=true;readinessResult.textContent="Checking stored H4, H1 and M15 history…";
 try{const size=document.getElementById("h4window").value;const response=await fetch("/api/v1/private/multi-timeframe/readiness?limit="+encodeURIComponent(size),{method:"GET",headers:{"Authorization":"Bearer "+secret,"Accept":"application/json"}});
@@ -167,6 +169,11 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
 
     def do_POST(self) -> None:
         request = urlsplit(self.path)
+        if request.path == "/api/v1/private/backfill":
+            if not self._authorized():
+                return
+            self._private_backfill(request.query)
+            return
         if request.path != "/api/v1/private/collect":
             self._send_json(404, {"error": "not_found"})
             return
@@ -206,6 +213,51 @@ finally{token.value="";contextButton.disabled=false;button.disabled=false;readin
             self._send_json(400, {"error": "limit_out_of_range", "maximum": 500})
             return None
         return timeframe, limit, before
+
+
+    def _private_backfill(self, raw_query: str) -> None:
+        """Fetch a bounded closed-candle history window and persist in batches of at most 100."""
+        query = parse_qs(raw_query, keep_blank_values=True)
+        timeframe = query.get("timeframe", ["M15"])[0].upper()
+        raw_limit = query.get("limit", ["800"])[0]
+        if timeframe not in {"M15", "H1", "H4"}:
+            self._send_json(400, {"error": "unsupported_timeframe"})
+            return
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            self._send_json(400, {"error": "limit_must_be_integer"})
+            return
+        caps = {"M15": 800, "H1": 200, "H4": 50}
+        if not 1 <= limit <= caps[timeframe]:
+            self._send_json(400, {"error": "limit_out_of_range", "maximum": caps[timeframe]})
+            return
+        try:
+            batch = fetch_candles(timeframe, outputsize=limit)
+        except ProviderError:
+            self._send_json(503, {"error": "market_data_unavailable"})
+            return
+        inserted = duplicate = 0
+        try:
+            for start in range(0, len(batch.candles), 100):
+                chunk = batch.candles[start:start + 100]
+                chunk_batch = type(batch)(instrument=batch.instrument, timeframe=batch.timeframe,
+                    source=batch.source, collected_at_utc=batch.collected_at_utc, candles=tuple(chunk))
+                result = persist_batch(chunk_batch)
+                inserted += int(result.get("inserted_count", 0))
+                duplicate += int(result.get("duplicate_count", 0))
+        except (StorageError, TypeError, ValueError):
+            self._send_json(503, {"error": "backfill_storage_incomplete",
+                "inserted_count_before_error": inserted, "duplicate_count_before_error": duplicate,
+                "received_count": len(batch.candles), "retry_safe": True})
+            return
+        self._send_json(200, {"status": "backfill_completed", "instrument": batch.instrument,
+            "timeframe": timeframe, "provider": batch.source, "requested_count": limit,
+            "received_closed_count": len(batch.candles), "inserted_count": inserted,
+            "duplicate_count": duplicate, "oldest_candle_utc": batch.candles[0].timestamp_utc.isoformat(),
+            "latest_candle_utc": batch.candles[-1].timestamp_utc.isoformat(),
+            "storage_batches": (len(batch.candles) + 99) // 100, "execution_enabled": False,
+            "note": "Existing timestamps are preserved; duplicate candles are not overwritten."})
 
     def _private_history(self, raw_query: str) -> None:
         if not self._authorized():

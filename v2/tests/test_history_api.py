@@ -128,6 +128,40 @@ class PrivateHistoryApiTests(unittest.TestCase):
         self.assertIn("Analyze H4/H1/M15 market context", body)
         self.assertIn("/api/v1/private/market-context", body)
 
+    def test_backfill_fetches_and_persists_in_batches_of_100(self):
+        from backend.gomez_alpha.market_data import CandleBatch
+        now = datetime.now(timezone.utc) - timedelta(hours=2)
+        candles = tuple(Candle("EURUSD", "M15", now + timedelta(minutes=15*i),
+            1.08, 1.09, 1.07, 1.085, True, "Twelve Data") for i in range(101))
+        batch = CandleBatch("EURUSD", "M15", "Twelve Data", datetime.now(timezone.utc), candles)
+        stored = [{"status":"stored","inserted_count":100,"duplicate_count":0},
+                  {"status":"stored","inserted_count":1,"duplicate_count":0}]
+        with patch("backend.gomez_alpha.app.fetch_candles", return_value=batch) as fetch, \
+             patch("backend.gomez_alpha.app.persist_batch", side_effect=stored) as persist:
+            connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
+            connection.request("POST", "/api/v1/private/backfill?timeframe=M15&limit=800",
+                headers={"Authorization":"Bearer test-admin-token"})
+            response = connection.getresponse()
+            payload = json.loads(response.read().decode())
+            connection.close()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(payload["inserted_count"], 101)
+        self.assertEqual(payload["storage_batches"], 2)
+        self.assertEqual([len(c.args[0].candles) for c in persist.call_args_list], [100,1])
+        fetch.assert_called_once_with("M15", outputsize=800)
+
+    def test_backfill_rejects_limit_above_timeframe_cap(self):
+        with patch("backend.gomez_alpha.app.fetch_candles") as fetch:
+            connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
+            connection.request("POST", "/api/v1/private/backfill?timeframe=H1&limit=800",
+                headers={"Authorization":"Bearer test-admin-token"})
+            response = connection.getresponse()
+            payload = json.loads(response.read().decode())
+            connection.close()
+        self.assertEqual(response.status, 400)
+        self.assertEqual(payload["maximum"], 200)
+        fetch.assert_not_called()
+
     def test_history_requires_authentication(self):
         status, payload = self.request("/api/v1/private/history")
         self.assertEqual(status, 401)

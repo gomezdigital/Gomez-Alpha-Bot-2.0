@@ -37,6 +37,20 @@ class TwelveDataAdapterTests(unittest.TestCase):
         self.assertLess(batch.candles[0].timestamp_utc, batch.candles[1].timestamp_utc)
         self.assertTrue(all(c.is_closed for c in batch.candles))
 
+    def test_historical_outputsize_accepts_provider_maximum(self):
+        old = (datetime.now(timezone.utc) - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S")
+        payload = {"meta":{"symbol":"EUR/USD"},"values":[
+            {"datetime":old,"open":"1.0800","high":"1.0820","low":"1.0790","close":"1.0810"}
+        ]}
+        with patch.object(twelve_data, "urlopen", return_value=FakeResponse(payload)) as call:
+            batch = twelve_data.fetch_candles("M15", outputsize=5000, api_key="test-key")
+        self.assertEqual(len(batch.candles), 1)
+        self.assertIn("outputsize=5000", call.call_args.args[0].full_url)
+
+    def test_rejects_outputsize_above_provider_maximum(self):
+        with self.assertRaises(twelve_data.ProviderError):
+            twelve_data.fetch_candles("M15", outputsize=5001, api_key="test-key")
+
     def test_provider_error_payload_is_not_accepted(self):
         payload = {"status":"error","message":"Invalid API key"}
         with patch.object(twelve_data, "urlopen", return_value=FakeResponse(payload)):
