@@ -54,10 +54,13 @@ class BacktestResult:
     win_rate_pct: float
     gross_profit_pips: float
     gross_loss_pips: float
+    gross_profit_factor: float | None
+    net_profit_pips: float
+    net_loss_pips: float
     total_costs_pips: float
     total_net_pips: float
     expectancy_pips: float
-    profit_factor: float | None
+    profit_factor: float | None  # net profit factor after transaction costs
     max_drawdown_pips: float
     trades: tuple[BacktestTrade, ...]
     assumptions: tuple[str, ...]
@@ -169,8 +172,10 @@ def run_ema_crossover_backtest(
 
     wins = sum(trade.net_pips > 0 for trade in trades)
     losses = sum(trade.net_pips < 0 for trade in trades)
-    gross_profit = sum(max(0.0, trade.net_pips) for trade in trades)
-    gross_loss = sum(-min(0.0, trade.net_pips) for trade in trades)
+    gross_profit = sum(max(0.0, trade.gross_pips) for trade in trades)
+    gross_loss = sum(-min(0.0, trade.gross_pips) for trade in trades)
+    net_profit = sum(max(0.0, trade.net_pips) for trade in trades)
+    net_loss = sum(-min(0.0, trade.net_pips) for trade in trades)
     total_costs = sum(trade.costs_pips for trade in trades)
     total_net = sum(trade.net_pips for trade in trades)
     count = len(trades)
@@ -181,10 +186,13 @@ def run_ema_crossover_backtest(
         win_rate_pct=round(wins / count * 100, 2) if count else 0.0,
         gross_profit_pips=round(gross_profit, 2),
         gross_loss_pips=round(gross_loss, 2),
+        gross_profit_factor=round(gross_profit / gross_loss, 3) if gross_loss else (None if gross_profit else 0.0),
+        net_profit_pips=round(net_profit, 2),
+        net_loss_pips=round(net_loss, 2),
         total_costs_pips=round(total_costs, 2),
         total_net_pips=round(total_net, 2),
         expectancy_pips=round(total_net / count, 2) if count else 0.0,
-        profit_factor=round(gross_profit / gross_loss, 3) if gross_loss else (None if gross_profit else 0.0),
+        profit_factor=round(net_profit / net_loss, 3) if net_loss else (None if net_profit else 0.0),
         max_drawdown_pips=_max_drawdown(trades),
         trades=tuple(trades),
         assumptions=(
