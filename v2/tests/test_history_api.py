@@ -237,8 +237,7 @@ class PrivateHistoryApiTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         def batch(count):
             return SimpleNamespace(candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)))
-        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch(50), batch(99), batch(148)]) as history, \\
-             patch("backend.gomez_alpha.app.analyze_market_context") as analyze:
+        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch(50), batch(99), batch(148)]) as history, patch("backend.gomez_alpha.app.analyze_market_context") as analyze:
             status, payload = self.request("/api/v1/private/market-context?limit=50", "test-admin-token")
         self.assertEqual(status, 409)
         self.assertEqual(payload["status"], "COLLECT_MORE_HISTORY")
@@ -253,8 +252,7 @@ class PrivateHistoryApiTests(unittest.TestCase):
         def batch(tf, count):
             return SimpleNamespace(timeframe=tf, candles=tuple(SimpleNamespace(timestamp_utc=now) for _ in range(count)))
         fake = SimpleNamespace(timeframe_contexts=(), to_dict=lambda: {"overall_context":"BULLISH"})
-        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch("H4",50),batch("H1",200),batch("M15",800)]), \\
-             patch("backend.gomez_alpha.app.analyze_market_context", return_value=fake) as analyze:
+        with patch("backend.gomez_alpha.app.fetch_history_window", side_effect=[batch("H4",50),batch("H1",200),batch("M15",800)]), patch("backend.gomez_alpha.app.analyze_market_context", return_value=fake) as analyze:
             status, payload = self.request("/api/v1/private/market-context?limit=50", "test-admin-token")
         self.assertEqual(status, 200)
         self.assertEqual(payload["status"], "analysis_ready")
