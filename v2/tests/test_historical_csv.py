@@ -48,7 +48,7 @@ class HistoricalCsvImportTests(unittest.TestCase):
         self.assertEqual(report["potential_missing_intervals"][0]["missing_intervals_estimate"], 1)
 
     def test_weekend_sized_closure_is_not_flagged_as_intraday_gap(self):
-        rows = "timestamp,open,high,low,close\n1796688000000,1.08,1.081,1.079,1.0805\n1796778000000,1.0805,1.082,1.08,1.0815\n"
+        rows = "timestamp,open,high,low,close\n1796428800000,1.08,1.081,1.079,1.0805\n1796518800000,1.0805,1.082,1.08,1.0815\n"
         report = assess_historical_quality(import_m15_csv(rows))
         self.assertEqual(report["potential_gap_count"], 0)
 
