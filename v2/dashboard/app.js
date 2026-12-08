@@ -67,7 +67,7 @@ function render(data){
  dashboardData=data;
  document.getElementById("instrument").textContent=data.instrument||"EUR/USD";
  document.getElementById("entry-timeframe").textContent=data.entry_timeframe||"M15";
- document.getElementById("context-timeframes").textContent=(data.context_timeframes||["H4","H1","M15"]).join(" / ");
+ document.getElementById("context-timeframes").textContent=["H4","H1","M15"].join(" / ");
  document.getElementById("footer-version").textContent="Research foundation · v"+(data.version||"2.0");
  const state=data.market_data_state||"STORED_HISTORY_ONLY";
  document.getElementById("market-state").textContent=state.replaceAll("_"," ");
