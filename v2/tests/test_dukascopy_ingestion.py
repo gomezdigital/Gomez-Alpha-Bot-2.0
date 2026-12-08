@@ -43,7 +43,7 @@ class DukascopyIngestionTests(unittest.TestCase):
         self.assertEqual(candles, [])
 
     def test_dry_run_batches_at_most_100(self):
-        start = 1796688000000
+        start = 1704067200000
         rows = [[start + i * 900000, 1, 1.1, .9, 1.05] for i in range(205)]
         path = self.make_csv(rows)
         result = upload(path, "M15", "", "", dry_run=True)
