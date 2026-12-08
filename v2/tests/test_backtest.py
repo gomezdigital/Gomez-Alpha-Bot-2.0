@@ -63,6 +63,40 @@ class BacktestTests(unittest.TestCase):
             run_ema_crossover_backtest(make_batch([1.08 + i * 0.00001 for i in range(80)]),
                                        BacktestConfig(spread_pips=-1))
 
+    def test_gross_and_net_profit_metrics_are_distinguished(self):
+        closes = [1.10 - i * 0.0002 for i in range(60)] + [1.088 + i * 0.00025 for i in range(80)]
+        batch = make_batch(closes)
+        free = run_ema_crossover_backtest(
+            batch, BacktestConfig(spread_pips=0, slippage_pips_per_side=0)
+        )
+        charged = run_ema_crossover_backtest(
+            batch, BacktestConfig(spread_pips=1.2, slippage_pips_per_side=0.2)
+        )
+        self.assertAlmostEqual(
+            charged.gross_profit_pips,
+            sum(max(0.0, trade.gross_pips) for trade in charged.trades),
+        )
+        self.assertAlmostEqual(
+            charged.gross_loss_pips,
+            sum(-min(0.0, trade.gross_pips) for trade in charged.trades),
+        )
+        self.assertAlmostEqual(
+            charged.net_profit_pips,
+            sum(max(0.0, trade.net_pips) for trade in charged.trades),
+        )
+        self.assertAlmostEqual(
+            charged.net_loss_pips,
+            sum(-min(0.0, trade.net_pips) for trade in charged.trades),
+        )
+        self.assertEqual(free.gross_profit_pips, charged.gross_profit_pips)
+        self.assertEqual(free.gross_loss_pips, charged.gross_loss_pips)
+        self.assertLess(charged.total_net_pips, free.total_net_pips)
+        expected_net_factor = (
+            round(charged.net_profit_pips / charged.net_loss_pips, 3)
+            if charged.net_loss_pips else (None if charged.net_profit_pips else 0.0)
+        )
+        self.assertEqual(charged.profit_factor, expected_net_factor)
+
     def test_result_is_reproducible(self):
         closes = [1.10 - i * 0.0002 for i in range(60)] + [1.088 + i * 0.00025 for i in range(80)]
         batch = make_batch(closes)

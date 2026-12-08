@@ -18,7 +18,8 @@ from .walk_forward import evaluate_walk_forward
 def _metric_summary(metrics: dict[str, Any]) -> dict[str, Any]:
     keys = (
         "trade_count", "wins", "losses", "win_rate_pct",
-        "gross_profit_pips", "gross_loss_pips", "total_costs_pips",
+        "gross_profit_pips", "gross_loss_pips", "gross_profit_factor",
+        "net_profit_pips", "net_loss_pips", "total_costs_pips",
         "total_net_pips", "expectancy_pips", "profit_factor",
         "max_drawdown_pips",
     )
