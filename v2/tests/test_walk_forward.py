@@ -2,7 +2,6 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from backend.gomez_alpha.market_data import Candle, CandleBatch
-from backend.gomez_alpha.research_validation import evaluate_chronologically
 from backend.gomez_alpha.walk_forward import (
     build_walk_forward_windows, evaluate_walk_forward,
 )
@@ -44,10 +43,10 @@ class WalkForwardTests(unittest.TestCase):
 
     def test_small_tail_is_merged_into_previous_fold(self):
         windows = build_walk_forward_windows(
-            350, initial_train_candles=120, test_window_candles=60,
+            315, initial_train_candles=120, test_window_candles=60,
             minimum_test_candles=20,
         )
-        self.assertEqual(windows[-1]["test_end_index_exclusive"], 350)
+        self.assertEqual(windows[-1]["test_end_index_exclusive"], 315)
         self.assertGreaterEqual(
             windows[-1]["test_end_index_exclusive"] - windows[-1]["test_start_index"], 20
         )
@@ -94,17 +93,18 @@ class WalkForwardTests(unittest.TestCase):
         self.assertIn("total_net_pips", report["aggregate_out_of_sample"])
         self.assertEqual(report["method"], "expanding_window_rolling_walk_forward")
 
-    def test_walk_forward_test_periods_are_after_train_validation_period(self):
+    def test_each_fold_trades_only_inside_its_test_boundaries(self):
         batch = make_batch()
         report = evaluate_walk_forward(
             batch, initial_train_candles=120, test_window_candles=60,
             minimum_test_trades_per_fold=1,
         )
-        split = evaluate_chronologically(batch)
-        self.assertGreaterEqual(
-            report["folds"][0]["test_start_index"],
-            split["partitions"]["validation"]["start_index"],
-        )
+        for fold in report["folds"]:
+            start = batch.candles[fold["test_start_index"]].timestamp_utc.isoformat()
+            end = batch.candles[fold["test_end_index_exclusive"] - 1].timestamp_utc.isoformat()
+            for trade in fold["metrics"]["trades"]:
+                self.assertGreaterEqual(trade["entry_time_utc"], start)
+                self.assertLessEqual(trade["exit_time_utc"], end)
 
 
 if __name__ == "__main__":
