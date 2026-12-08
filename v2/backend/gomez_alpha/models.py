@@ -108,7 +108,7 @@ def build_overview(settings: Any) -> SystemOverview:
          "detail": "H4/H1/M15 history reader, readiness audit and private mobile console."},
         {"id": "19–24", "name": "Context intelligence & bounded backfill", "state": "MERGED",
          "detail": "Market-context engine/API, dashboard console and bounded Twelve Data backfill."},
-        {"id": "25–27", "name": "Dukascopy provider isolation & collector", "state": "IN_REVIEW",
+        {"id": "25–27", "name": "Dukascopy provider isolation & collector", "state": "PENDING_DEPLOYMENT",
          "detail": "Separate storage, authenticated ingestion, provider-aware reads, manual collector and dataset audit. Not merged or deployed."},
     )
     return SystemOverview(
