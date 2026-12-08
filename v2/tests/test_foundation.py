@@ -46,13 +46,16 @@ class OverviewTests(unittest.TestCase):
         payload = build_overview(Settings()).to_dict()
         self.assertIsNone(payload["market_price"])
         self.assertIsNone(payload["last_market_update_utc"])
-        self.assertEqual(payload["market_data_state"], "NOT_CONNECTED")
+        self.assertEqual(payload["market_data_state"], "STORED_HISTORY_ONLY")
         self.assertEqual(payload["news_state"], "NOT_CONNECTED")
         self.assertFalse(payload["execution_enabled"])
-        self.assertTrue(all(
-            engine["state"] == EngineState.NOT_CONNECTED.value
-            for engine in payload["engines"]
-        ))
+        states = {engine["state"] for engine in payload["engines"]}
+        self.assertIn(EngineState.IMPLEMENTED.value, states)
+        self.assertIn(EngineState.PENDING_DEPLOYMENT.value, states)
+        self.assertIn(EngineState.NOT_IMPLEMENTED.value, states)
+        self.assertEqual(payload["milestones"][-1]["state"], "IN_REVIEW")
+        self.assertTrue(any(engine["name"] == "Rolling Walk-Forward Engine"
+                            for engine in payload["engines"]))
 
 
 class DashboardApiTests(unittest.TestCase):
