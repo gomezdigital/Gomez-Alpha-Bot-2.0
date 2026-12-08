@@ -26,7 +26,7 @@ const fallback={
     ["09–15","Research & validation foundation","MERGED","Backtesting, chronological validation, walk-forward research, historical import and integrated reports."],
     ["16–18","Synchronized history & mobile readiness","MERGED","H4/H1/M15 history reader, readiness audit and private mobile console."],
     ["19–24","Context intelligence & bounded backfill","MERGED","Market-context engine/API, dashboard console and bounded Twelve Data backfill."],
-    ["25–27","Dukascopy provider isolation & collector","IN_REVIEW","Separate storage, authenticated ingestion, provider-aware reads, manual collector and dataset audit. Not merged or deployed."]
+    ["25–27","Dukascopy provider isolation & collector","PENDING_DEPLOYMENT","Separate storage, authenticated ingestion, provider-aware reads, manual collector and dataset audit. Not merged or deployed."]
   ]
 };
 let dashboardData=fallback;
