@@ -1,0 +1,83 @@
+name: Gomez Alpha historical EURUSD M15 research
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "UTC start date (YYYY-MM-DD)"
+        required: true
+        default: "2024-01-01"
+        type: string
+      end_date:
+        description: "UTC end date, exclusive (YYYY-MM-DD)"
+        required: true
+        default: "2025-01-01"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  historical-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate date inputs
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import date
+          start = date.fromisoformat(os.environ["START_DATE"])
+          end = date.fromisoformat(os.environ["END_DATE"])
+          if end <= start:
+              raise SystemExit("end_date must be later than start_date")
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download EURUSD M15 bid candles
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          npx --yes dukascopy-node@1.52.0 \
+            -i eurusd \
+            -from "$START_DATE" \
+            -to "$END_DATE" \
+            -t m15 \
+            -f csv \
+            -p bid \
+            --directory download \
+            --retries 3
+
+      - name: Validate dataset and run walk-forward research
+        working-directory: v2
+        run: |
+          python scripts/run_historical_research.py \
+            --csv "../download/eurusd-m15-bid-${{ inputs.start_date }}-${{ inputs.end_date }}.csv" \
+            --output-dir ../research-artifacts
+
+      - name: Upload raw data and research reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gomez-alpha-eurusd-m15-${{ inputs.start_date }}-${{ inputs.end_date }}
+          path: |
+            download/*.csv
+            research-artifacts/*.json
+          if-no-files-found: warn
+          retention-days: 30
