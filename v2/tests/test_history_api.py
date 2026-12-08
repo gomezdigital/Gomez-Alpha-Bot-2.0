@@ -116,6 +116,16 @@ class PrivateHistoryApiTests(unittest.TestCase):
         connection.close()
         return response.status, json.loads(body.decode())
 
+    def test_collection_console_exposes_mobile_readiness_check(self):
+        connection = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        connection.request("GET", "/collect")
+        response = connection.getresponse()
+        body = response.read().decode()
+        connection.close()
+        self.assertEqual(response.status, 200)
+        self.assertIn("Check H4/H1/M15 data readiness", body)
+        self.assertIn("/api/v1/private/multi-timeframe/readiness", body)
+
     def test_history_requires_authentication(self):
         status, payload = self.request("/api/v1/private/history")
         self.assertEqual(status, 401)
