@@ -1,4 +1,4 @@
-"""Typed overview contracts and honest engine inventory for the dashboard."""
+"""Typed overview contracts and evidence-based engine inventory for the dashboard."""
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -58,26 +58,28 @@ class SystemOverview:
 
 
 def build_overview(settings: Any) -> SystemOverview:
-    """Expose implemented research capability without implying live readiness."""
+    """Expose implemented code separately from connected data and live readiness."""
     engines = (
         EngineStatus("Historical CSV Import & Validation", EngineState.IMPLEMENTED,
                      "UTC parsing, OHLC validation, duplicate rejection and gap diagnostics.", "DATA"),
         EngineStatus("Twelve Data Provider Adapter", EngineState.IMPLEMENTED,
                      "Provider adapter and bounded ingestion path exist; account quota and freshness are external.", "DATA"),
         EngineStatus("Supabase Candle Storage", EngineState.IMPLEMENTED,
-                     "Existing Twelve Data candle storage and ingestion path are implemented.", "DATA"),
-        EngineStatus("Dukascopy Isolated History", EngineState.PENDING_DEPLOYMENT,
-                     "Separate provider table, ingestion function and reader are in the Milestone 25–27 review branch; not deployed.", "DATA"),
+                     "Twelve Data candle storage and ingestion path are implemented; stored history must still pass readiness checks.", "DATA"),
+        EngineStatus("Dukascopy Isolated History", EngineState.IMPLEMENTED,
+                     "Provider-isolated schema and Supabase history functions are deployed. Latest audit found zero Dukascopy candle rows; populated history is not yet verified.", "DATA"),
         EngineStatus("H4 / H1 / M15 History Reader", EngineState.IMPLEMENTED,
                      "Provider-aware paginated history retrieval and closed-candle cutoff checks.", "DATA"),
         EngineStatus("Multi-Timeframe Readiness Audit", EngineState.IMPLEMENTED,
                      "Checks history counts, provider consistency, coverage and freshness separately.", "DATA"),
         EngineStatus("Technical Analysis Engine", EngineState.IMPLEMENTED,
-                     "EMA20/EMA50, RSI14, ATR14 and confirmed swing-structure observations on validated M15 history.", "ANALYSIS"),
+                     "EMA20/EMA50, RSI14, ATR14 and confirmed swing-structure observations on validated candle history.", "ANALYSIS"),
         EngineStatus("Market Structure Engine", EngineState.IMPLEMENTED,
                      "Confirmed swing highs/lows and structural observations; research context only.", "ANALYSIS"),
         EngineStatus("H4 / H1 / M15 Context Engine", EngineState.IMPLEMENTED,
                      "Weighted trend, structure, momentum and volatility context; heuristic scores are not probabilities.", "ANALYSIS"),
+        EngineStatus("Market Regime Detection Engine", EngineState.IMPLEMENTED,
+                     "Causal, explainable trending/ranging/volatility/transitional classifier is implemented and tested; a dashboard analysis action and live feed are not yet connected.", "ANALYSIS"),
         EngineStatus("Cost-Aware Baseline Backtester", EngineState.IMPLEMENTED,
                      "Fixed EMA crossover baseline with spread and slippage assumptions; prior tests showed weak results.", "RESEARCH"),
         EngineStatus("Chronological Validation", EngineState.IMPLEMENTED,
@@ -86,10 +88,10 @@ def build_overview(settings: Any) -> SystemOverview:
                      "Expanding training windows and contiguous out-of-sample folds.", "RESEARCH"),
         EngineStatus("Integrated Research Pipeline", EngineState.IMPLEMENTED,
                      "Connects data quality, technical analysis, baseline backtest and validation reports.", "RESEARCH"),
-        EngineStatus("Dukascopy Collector & Dataset Audit", EngineState.PENDING_DEPLOYMENT,
-                     "Manual H4/H1/M15 collector and synchronized dataset audit are in the active review branch.", "DATA"),
+        EngineStatus("Dukascopy Collector & Dataset Audit", EngineState.IMPLEMENTED,
+                     "Collector, provider-isolated ingestion and dataset-audit code are present; deployed storage currently reports zero Dukascopy candle rows.", "DATA"),
         EngineStatus("Private Market Context API", EngineState.IMPLEMENTED,
-                     "Protected endpoint reads stored history; provider-specific availability depends on deployment and stored candles.", "API"),
+                     "Protected endpoint reads stored history; provider-specific availability depends on populated candles and freshness.", "API"),
         EngineStatus("Mobile Collection & Intelligence Consoles", EngineState.IMPLEMENTED,
                      "Private token-based consoles; token is sent in Authorization header and cleared after use.", "DASHBOARD"),
         EngineStatus("News & Economic Calendar", EngineState.NOT_CONNECTED,
@@ -108,11 +110,15 @@ def build_overview(settings: Any) -> SystemOverview:
          "detail": "H4/H1/M15 history reader, readiness audit and private mobile console."},
         {"id": "19–24", "name": "Context intelligence & bounded backfill", "state": "MERGED",
          "detail": "Market-context engine/API, dashboard console and bounded Twelve Data backfill."},
-        {"id": "25–27", "name": "Dukascopy provider isolation & collector", "state": "PENDING_DEPLOYMENT",
-         "detail": "Separate storage, authenticated ingestion, provider-aware reads, manual collector and dataset audit. Not merged or deployed."},
+        {"id": "25–27", "name": "Dukascopy provider isolation & collector", "state": "MERGED",
+         "detail": "Provider-isolated storage, ingestion functions, history reader, collector and dataset-audit code are present. Stored Dukascopy candle count is currently zero."},
+        {"id": "28–31", "name": "Dashboard data verification & market-regime foundation", "state": "MERGED",
+         "detail": "Private dashboard verification, deployed history-function checks and tested causal market-regime classifier. Dukascopy history population remains outstanding."},
+        {"id": "32", "name": "Dashboard and engine synchronization", "state": "IN_PROGRESS",
+         "detail": "Synchronizing the live dashboard inventory with verified repository and deployed-service evidence; final deployment verification is pending."},
     )
     return SystemOverview(
-        product="Gomez Alpha Bot", version="2.0.0-research",
+        product="Gomez Alpha Bot", version="2.0.0-m32",
         instrument=settings.instrument, entry_timeframe=settings.entry_timeframe,
         context_timeframes=settings.context_timeframes, operating_mode="RESEARCH_ONLY",
         execution_enabled=False, market_price=None,
