@@ -1,15 +1,15 @@
 const fallback={
-  version:"2.0.0-research-preview",instrument:"EUR/USD",entry_timeframe:"M15",context_timeframes:["H4","H1","M15"],market_data_state:"STORED_HISTORY_ONLY",
+  version:"2.0.0-m32-preview",instrument:"EUR/USD",entry_timeframe:"M15",context_timeframes:["H4","H1","M15"],market_data_state:"STORED_HISTORY_ONLY",
   engines:[
     ["Historical CSV Import & Validation","IMPLEMENTED","UTC parsing, OHLC validation, duplicate rejection and gap diagnostics.","DATA"],
     ["Twelve Data Provider Adapter","IMPLEMENTED","Provider adapter and bounded ingestion path exist; quota and freshness are external.","DATA"],
     ["Supabase Candle Storage","IMPLEMENTED","Existing Twelve Data candle storage and ingestion path.","DATA"],
-    ["Dukascopy Isolated History","PENDING_DEPLOYMENT","Separate provider table, ingestion function and reader are in active review; not deployed.","DATA"],
+    ["Dukascopy Isolated History","IMPLEMENTED","Provider-isolated schema and Supabase history functions are deployed; latest audit found zero Dukascopy candle rows.","DATA"],
     ["H4 / H1 / M15 History Reader","IMPLEMENTED","Provider-aware paginated history retrieval and closed-candle cutoff checks.","DATA"],
     ["Multi-Timeframe Readiness Audit","IMPLEMENTED","Checks history counts, provider consistency, coverage and freshness separately.","DATA"],
     ["Technical Analysis Engine","IMPLEMENTED","EMA20/EMA50, RSI14, ATR14 and confirmed swing structure.","ANALYSIS"],
     ["Market Structure Engine","IMPLEMENTED","Confirmed swing highs/lows and structural observations.","ANALYSIS"],
-    ["H4 / H1 / M15 Context Engine","IMPLEMENTED","Weighted trend, structure, momentum and volatility context; heuristic only.","ANALYSIS"],
+    ["H4 / H1 / M15 Context Engine","IMPLEMENTED","Weighted trend, structure, momentum and volatility context; heuristic only.","ANALYSIS"],\n    ["Market Regime Detection Engine","IMPLEMENTED","Causal, explainable trending/ranging/volatility/transitional classifier is implemented and tested; dashboard analysis action is not yet connected.","ANALYSIS"],
     ["Cost-Aware Baseline Backtester","IMPLEMENTED","Fixed EMA crossover baseline with spread and slippage assumptions; weak results observed.","RESEARCH"],
     ["Chronological Validation","IMPLEMENTED","Chronological train/validation/test split with minimum-trade evidence labels.","RESEARCH"],
     ["Rolling Walk-Forward Engine","IMPLEMENTED","Expanding training windows and contiguous out-of-sample folds.","RESEARCH"],
