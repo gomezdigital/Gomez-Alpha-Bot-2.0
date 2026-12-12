@@ -90,10 +90,19 @@ def upload(path, timeframe, endpoint, token, dry_run=False, opener=urlopen):
             raise RuntimeError(f"Ingestion endpoint returned HTTP {exc.code}") from exc
         except (URLError, TimeoutError) as exc:
             raise RuntimeError("Could not reach ingestion endpoint") from exc
-        if result.get("status") != "stored":
-            raise RuntimeError("Ingestion endpoint did not confirm storage")
-        totals["inserted_count"] += int(result.get("inserted_count", 0))
-        totals["duplicate_count"] += int(result.get("duplicate_count", 0))
+        if (result.get("status") != "stored" or
+                result.get("instrument") != "EURUSD" or
+                result.get("timeframe") != timeframe or
+                result.get("provider") != "dukascopy" or
+                result.get("received_count") != len(batch)):
+            raise RuntimeError("Ingestion endpoint returned a mismatched storage confirmation")
+        inserted = result.get("inserted_count")
+        duplicates = result.get("duplicate_count")
+        if (not isinstance(inserted, int) or not isinstance(duplicates, int) or
+                inserted < 0 or duplicates < 0 or inserted + duplicates != len(batch)):
+            raise RuntimeError("Ingestion endpoint returned inconsistent insert/duplicate counts")
+        totals["inserted_count"] += inserted
+        totals["duplicate_count"] += duplicates
         totals["batches"] += 1
         time.sleep(0.15)
     return {

@@ -32,6 +32,22 @@ class DukascopyDatasetAuditTests(unittest.TestCase):
         self.assertEqual(report["status"], "READY_FOR_HISTORICAL_ANALYSIS")
         self.assertTrue(report["synchronized_to_latest_m15_close"])
 
+    def test_rejects_stale_higher_timeframe_history(self):
+        # M15 reaches 13:30 UTC; the latest H4 candle ends at 08:00,
+        # which is more than one full H4 interval behind the M15 cutoff.
+        start = 1704067200000
+        paths = {
+            "H4": self.make_csv("H4", 50, start),
+            "H1": self.make_csv("H1", 200, start),
+            "M15": self.make_csv("M15", 800, start),
+        }
+        # Make the H4 series old while keeping the other frames recent.
+        old_h4 = self.make_csv("H4", 50, start - 5 * 24 * 3600000)
+        paths["H4"] = old_h4
+        report = audit_dataset(paths, now=datetime(2025, 1, 1, tzinfo=timezone.utc))
+        self.assertFalse(report["synchronized_to_latest_m15_close"])
+        self.assertEqual(report["status"], "COLLECT_OR_REVIEW_DATA")
+
     def test_reports_collect_more_when_history_is_short(self):
         start = 1704067200000
         paths = {
