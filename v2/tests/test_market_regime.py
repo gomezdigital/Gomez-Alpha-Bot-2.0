@@ -12,10 +12,11 @@ def make_candles(closes, *, range_size=0.0002, range_sizes=None, timeframe="M15"
     rows = []
     for i, close in enumerate(closes):
         previous = closes[i - 1] if i else close
+        width = range_sizes[i] if range_sizes is not None else range_size
         rows.append(Candle(
             "EURUSD", timeframe, start + timedelta(minutes=minutes * i),
-            previous, max(previous, close) + range_size,
-            min(previous, close) - range_size, close, True, "unit-test"
+            previous, max(previous, close) + width,
+            min(previous, close) - width, close, True, "unit-test"
         ))
     return rows
 
@@ -30,14 +31,16 @@ class MarketRegimeTests(unittest.TestCase):
 
     def test_identifies_low_volatility_compression(self):
         closes = [1.08 + 0.00001 * math.sin(i * 0.7) for i in range(100)]
-        widths = [0.0002] * 86 + [0.000002] * 14\n        report = analyze_market_regime(make_candles(closes, range_sizes=widths))
+        widths = [0.0002] * 86 + [0.000002] * 14
+        report = analyze_market_regime(make_candles(closes, range_sizes=widths))
         self.assertEqual(report.regime, "LOW_VOLATILITY")
         self.assertEqual(report.volatility_state, "LOW_VOLATILITY")
 
     def test_identifies_high_volatility_expansion(self):
         closes = [1.08 + i * 0.00001 for i in range(70)]
         closes += [closes[-1] + (0.001 if i % 2 else -0.001) for i in range(30)]
-        report = analyze_market_regime(make_candles(closes, range_size=0.001))
+        widths = [0.00002] * 86 + [0.001] * 14
+        report = analyze_market_regime(make_candles(closes, range_sizes=widths))
         self.assertEqual(report.regime, "HIGH_VOLATILITY")
         self.assertEqual(report.volatility_state, "HIGH_VOLATILITY")
 
