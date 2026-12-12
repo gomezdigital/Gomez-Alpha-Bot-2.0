@@ -1,20 +1,21 @@
 const fallback={
-  version:"2.0.0-research-preview",instrument:"EUR/USD",entry_timeframe:"M15",context_timeframes:["H4","H1","M15"],market_data_state:"STORED_HISTORY_ONLY",
+  version:"2.0.0-m32-preview",instrument:"EUR/USD",entry_timeframe:"M15",context_timeframes:["H4","H1","M15"],market_data_state:"STORED_HISTORY_ONLY",
   engines:[
     ["Historical CSV Import & Validation","IMPLEMENTED","UTC parsing, OHLC validation, duplicate rejection and gap diagnostics.","DATA"],
     ["Twelve Data Provider Adapter","IMPLEMENTED","Provider adapter and bounded ingestion path exist; quota and freshness are external.","DATA"],
     ["Supabase Candle Storage","IMPLEMENTED","Existing Twelve Data candle storage and ingestion path.","DATA"],
-    ["Dukascopy Isolated History","PENDING_DEPLOYMENT","Separate provider table, ingestion function and reader are in active review; not deployed.","DATA"],
+    ["Dukascopy Isolated History","IMPLEMENTED","Provider-isolated schema and Supabase history functions are deployed; latest audit found zero Dukascopy candle rows.","DATA"],
     ["H4 / H1 / M15 History Reader","IMPLEMENTED","Provider-aware paginated history retrieval and closed-candle cutoff checks.","DATA"],
     ["Multi-Timeframe Readiness Audit","IMPLEMENTED","Checks history counts, provider consistency, coverage and freshness separately.","DATA"],
     ["Technical Analysis Engine","IMPLEMENTED","EMA20/EMA50, RSI14, ATR14 and confirmed swing structure.","ANALYSIS"],
     ["Market Structure Engine","IMPLEMENTED","Confirmed swing highs/lows and structural observations.","ANALYSIS"],
     ["H4 / H1 / M15 Context Engine","IMPLEMENTED","Weighted trend, structure, momentum and volatility context; heuristic only.","ANALYSIS"],
+    ["Market Regime Detection Engine","IMPLEMENTED","Causal, explainable trending/ranging/volatility/transitional classifier is implemented and tested; dashboard analysis action is not yet connected.","ANALYSIS"],
     ["Cost-Aware Baseline Backtester","IMPLEMENTED","Fixed EMA crossover baseline with spread and slippage assumptions; weak results observed.","RESEARCH"],
     ["Chronological Validation","IMPLEMENTED","Chronological train/validation/test split with minimum-trade evidence labels.","RESEARCH"],
     ["Rolling Walk-Forward Engine","IMPLEMENTED","Expanding training windows and contiguous out-of-sample folds.","RESEARCH"],
     ["Integrated Research Pipeline","IMPLEMENTED","Connects data quality, technical analysis, baseline backtest and validation reports.","RESEARCH"],
-    ["Dukascopy Collector & Dataset Audit","PENDING_DEPLOYMENT","Manual H4/H1/M15 collector and synchronized audit in active review branch.","DATA"],
+    ["Dukascopy Collector & Dataset Audit","IMPLEMENTED","Collector and ingestion functions are deployed; database verification currently finds zero Dukascopy candle rows.","DATA"],
     ["Private Market Context API","IMPLEMENTED","Protected endpoint reads stored history; data availability depends on deployment and stored candles.","API"],
     ["Mobile Collection & Intelligence Consoles","IMPLEMENTED","Private token-based consoles; token is sent in Authorization header and cleared after use.","DASHBOARD"],
     ["News & Economic Calendar","NOT_CONNECTED","No permitted timestamped news/calendar source is connected.","INTELLIGENCE"],
@@ -26,7 +27,9 @@ const fallback={
     ["09–15","Research & validation foundation","MERGED","Backtesting, chronological validation, walk-forward research, historical import and integrated reports."],
     ["16–18","Synchronized history & mobile readiness","MERGED","H4/H1/M15 history reader, readiness audit and private mobile console."],
     ["19–24","Context intelligence & bounded backfill","MERGED","Market-context engine/API, dashboard console and bounded Twelve Data backfill."],
-    ["25–27","Dukascopy provider isolation & collector","PENDING_DEPLOYMENT","Separate storage, authenticated ingestion, provider-aware reads, manual collector and dataset audit. Not merged or deployed."]
+    ["25–27","Dukascopy provider isolation & collector","MERGED","Provider-isolated storage, ingestion functions, history reader, collector and dataset-audit code are present. Stored Dukascopy candle count is currently zero."],
+    ["28–31","Dashboard data verification & market-regime foundation","MERGED","Private dashboard verification, deployed history-function checks and tested causal market-regime classifier. Dukascopy history population remains outstanding."],
+    ["32","Dashboard and engine synchronization","IN_PROGRESS","Synchronizing dashboard inventory with verified repository and deployed-service evidence; final deployment verification is pending."]
   ]
 };
 let dashboardData=fallback;

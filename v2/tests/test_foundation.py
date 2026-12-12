@@ -51,9 +51,16 @@ class OverviewTests(unittest.TestCase):
         self.assertFalse(payload["execution_enabled"])
         states = {engine["state"] for engine in payload["engines"]}
         self.assertIn(EngineState.IMPLEMENTED.value, states)
-        self.assertIn(EngineState.PENDING_DEPLOYMENT.value, states)
+        self.assertIn(EngineState.NOT_CONNECTED.value, states)
         self.assertIn(EngineState.NOT_IMPLEMENTED.value, states)
-        self.assertEqual(payload["milestones"][-1]["state"], "PENDING_DEPLOYMENT")
+        self.assertEqual(payload["milestones"][-1]["id"], "32")
+        self.assertEqual(payload["milestones"][-1]["state"], "IN_PROGRESS")
+        self.assertTrue(any(engine["name"] == "Market Regime Detection Engine"
+                            and engine["state"] == EngineState.IMPLEMENTED.value
+                            for engine in payload["engines"]))
+        self.assertTrue(any(engine["name"] == "Dukascopy Isolated History"
+                            and "zero Dukascopy candle rows" in engine["detail"]
+                            for engine in payload["engines"]))
         self.assertTrue(any(engine["name"] == "Rolling Walk-Forward Engine"
                             for engine in payload["engines"]))
 
