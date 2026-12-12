@@ -55,7 +55,10 @@ def audit_dataset(paths, now=None):
                 synchronized = False
                 continue
             last = datetime.fromisoformat(rows[-1]["timestamp_utc"].replace("Z", "+00:00"))
-            if last.timestamp() + MINUTES[tf] * 60 > cutoff:
+            candle_end = last.timestamp() + MINUTES[tf] * 60
+            # Each timeframe must be closed by the common M15 cutoff and
+            # must not be more than one full timeframe behind it.
+            if candle_end > cutoff or (cutoff - candle_end) >= MINUTES[tf] * 60:
                 synchronized = False
 
     # Gap diagnostics are limited to short intraday gaps; weekend closures
