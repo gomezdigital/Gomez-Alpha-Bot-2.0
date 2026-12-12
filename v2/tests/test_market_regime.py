@@ -6,7 +6,7 @@ from backend.gomez_alpha.market_data import Candle, MarketDataError
 from backend.gomez_alpha.market_regime import analyze_market_regime
 
 
-def make_candles(closes, *, range_size=0.0002, timeframe="M15"):
+def make_candles(closes, *, range_size=0.0002, range_sizes=None, timeframe="M15"):
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     minutes = {"M15": 15, "H1": 60, "H4": 240}[timeframe]
     rows = []
@@ -30,7 +30,7 @@ class MarketRegimeTests(unittest.TestCase):
 
     def test_identifies_low_volatility_compression(self):
         closes = [1.08 + 0.00001 * math.sin(i * 0.7) for i in range(100)]
-        report = analyze_market_regime(make_candles(closes, range_size=0.000002))
+        widths = [0.0002] * 86 + [0.000002] * 14\n        report = analyze_market_regime(make_candles(closes, range_sizes=widths))
         self.assertEqual(report.regime, "LOW_VOLATILITY")
         self.assertEqual(report.volatility_state, "LOW_VOLATILITY")
 
