@@ -8,20 +8,20 @@ from scripts.audit_dukascopy_dataset import audit_dataset
 
 
 class DukascopyDatasetAuditTests(unittest.TestCase):
-    def make_csv(self, timeframe, count, start_ms):
+    def make_csv(self, timeframe, count, start_ms, repeat_close=False):
         step = {"M15": 900000, "H1": 3600000, "H4": 14400000}[timeframe]
         temp = tempfile.NamedTemporaryFile(mode="w", suffix=".csv", newline="", delete=False)
         writer = csv.writer(temp)
         writer.writerow(["timestamp", "open", "high", "low", "close"])
         for i in range(count):
-            writer.writerow([start_ms + i * step, 1.1, 1.2, 1.0, 1.15])
+            close = 1.15 if repeat_close else 1.15 + i * 0.00001
+            writer.writerow([start_ms + i * step, 1.1, 1.2, 1.0, close])
         temp.close()
         path = Path(temp.name)
         self.addCleanup(lambda: path.unlink(missing_ok=True))
         return path
 
     def test_reports_ready_for_sufficient_synchronized_history(self):
-        # Start all frames at the same UTC origin; final candle end aligns.
         start = 1704067200000
         paths = {
             "H4": self.make_csv("H4", 50, start),
@@ -31,19 +31,16 @@ class DukascopyDatasetAuditTests(unittest.TestCase):
         report = audit_dataset(paths, now=datetime(2025, 1, 1, tzinfo=timezone.utc))
         self.assertEqual(report["status"], "READY_FOR_HISTORICAL_ANALYSIS")
         self.assertTrue(report["synchronized_to_latest_m15_close"])
+        self.assertFalse(report["repeated_close_review_required"])
 
     def test_rejects_stale_higher_timeframe_history(self):
-        # M15 reaches 13:30 UTC; the latest H4 candle ends at 08:00,
-        # which is more than one full H4 interval behind the M15 cutoff.
         start = 1704067200000
         paths = {
             "H4": self.make_csv("H4", 50, start),
             "H1": self.make_csv("H1", 200, start),
             "M15": self.make_csv("M15", 800, start),
         }
-        # Make the H4 series old while keeping the other frames recent.
-        old_h4 = self.make_csv("H4", 50, start - 5 * 24 * 3600000)
-        paths["H4"] = old_h4
+        paths["H4"] = self.make_csv("H4", 50, start - 5 * 24 * 3600000)
         report = audit_dataset(paths, now=datetime(2025, 1, 1, tzinfo=timezone.utc))
         self.assertFalse(report["synchronized_to_latest_m15_close"])
         self.assertEqual(report["status"], "COLLECT_OR_REVIEW_DATA")
@@ -63,6 +60,18 @@ class DukascopyDatasetAuditTests(unittest.TestCase):
         report = audit_dataset({"H4": "/not/here", "H1": "/not/here", "M15": "/not/here"})
         self.assertEqual(report["status"], "COLLECT_OR_REVIEW_DATA")
         self.assertEqual(len(report["errors"]), 3)
+
+    def test_long_unchanged_close_run_requires_review(self):
+        start = 1704067200000
+        paths = {
+            "H4": self.make_csv("H4", 50, start),
+            "H1": self.make_csv("H1", 200, start),
+            "M15": self.make_csv("M15", 800, start, repeat_close=True),
+        }
+        report = audit_dataset(paths, now=datetime(2025, 1, 1, tzinfo=timezone.utc))
+        self.assertTrue(report["repeated_close_review_required"])
+        self.assertEqual(report["repeated_close_diagnostics"]["M15"]["max_consecutive_unchanged_closes"], 800)
+        self.assertEqual(report["status"], "COLLECT_OR_REVIEW_DATA")
 
 
 if __name__ == "__main__":
