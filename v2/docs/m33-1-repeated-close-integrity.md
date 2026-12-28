@@ -1,23 +1,26 @@
 # M33.1 — Repeated-close integrity investigation
 
 ## Why this follow-up exists
-The reviewed dry-run artifact showed long consecutive runs of unchanged closing prices in EUR/USD M15, H1 and H4 data. A successful structural CSV validation alone does not establish that these observations are trustworthy.
+The first reviewed dry-run artifact showed long consecutive runs of unchanged closing prices in EUR/USD M15, H1 and H4 data. Inspection of the actual CSVs showed that the runs were composed of zero-range OHLC rows (open = high = low = close), concentrated in weekend and holiday market-closure periods. The earlier audit treated these provider placeholders as ordinary tradable candles and incorrectly escalated them as suspicious repeated closes.
 
-## Change in this review
-- Add a diagnostic that measures consecutive identical closing prices only when timestamps are exactly one expected timeframe apart. Weekend/session gaps break the run.
-- Add conservative review triggers: H4 8 bars, H1 24 bars, M15 48 bars.
-- A dataset that reaches any trigger is marked `COLLECT_OR_REVIEW_DATA`, not ready for historical analysis.
-- Preserve all original rows. The audit flags data for investigation; it does not delete or alter prices.
-- Add regression coverage for a long unchanged-close run and for ordinary varying closes.
+## Corrected handling
+- Preserve the original downloaded CSV files in the workflow artifact for auditability.
+- Exclude zero-range OHLC placeholder rows from the usable research candle series and from future database ingestion.
+- Report the excluded placeholder count separately for each timeframe.
+- Calculate missing-timestamp diagnostics against the complete provider sequence, so excluded placeholders are not misreported as missing downloads.
+- Run repeated-close diagnostics on usable, non-flat candles. A long run of equal closes among non-flat, adjacent candles still triggers review.
+- Keep the existing minimum usable-history thresholds and timeframe synchronization checks.
+- Never synthesize, interpolate, or silently rewrite candle prices.
 
-## Important interpretation
-A repeated close is not proof of corrupt data. It may reflect source behavior, illiquidity, rounding, or a collection issue. The thresholds are explicit review triggers, not statistical proof of bad data. Before any upload, compare flagged timestamps and OHLC values against an independent trusted source or a fresh Dukascopy download.
+## Evidence from the failed run
+The 2026-12-28 dry-run downloaded all three CSVs and passed the CSV ingestion validation. The audit then found long zero-range sequences in the source files. The failed run raw files and JSON reports are retained in GitHub Actions artifact gomez-alpha-dukascopy-2026-12-14-2026-12-28.
 
 ## Safe next steps
-1. Run the historical collector with `upload_to_supabase=false`.
-2. Inspect the new `dataset-readiness.json` report and raw CSVs.
-3. If a repeated-close review is triggered, compare the affected time ranges against a second independent data source; do not silently remove or interpolate candles.
-4. Keep Supabase upload disabled until the investigation is resolved and storage prerequisites are independently confirmed.
+1. Run the collector with upload_to_supabase=false.
+2. Review usable candle counts and excluded zero-range placeholder counts in dataset-readiness.json.
+3. Require sufficient usable counts, no unresolved repeated-close trigger, and synchronized timeframe cutoffs.
+4. Keep Supabase upload disabled until the production migration, ingestion Edge Function, and matching GitHub secret have been independently verified.
+5. If the next dry-run still fails, inspect the new report rather than weakening thresholds or forcing a ready status.
 
 ## Scope boundary
-This change improves local quality screening only. It does not prove executable broker prices, historical spread, strategy performance, or trading readiness. Research-only mode remains in force.
+This correction distinguishes zero-range placeholders from usable market candles; it does not establish that all remaining observations are free of source errors. It does not prove executable broker prices, historical spread, strategy performance, or trading readiness. Research-only operation remains in force.

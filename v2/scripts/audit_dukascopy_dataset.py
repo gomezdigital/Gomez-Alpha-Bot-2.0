@@ -43,20 +43,28 @@ def repeated_close_diagnostics(rows, timeframe):
 def audit_dataset(paths, now=None):
     now = now or datetime.now(timezone.utc)
     candles_by_tf = {}
+    source_candles_by_tf = {}
     errors = []
     for timeframe in ("H4", "H1", "M15"):
         path = paths.get(timeframe)
         if not path or not Path(path).is_file():
             errors.append(f"{timeframe}: CSV file missing")
             candles_by_tf[timeframe] = []
+            source_candles_by_tf[timeframe] = []
             continue
         try:
-            candles_by_tf[timeframe] = read_candles(path, timeframe, now=now)
+            source_candles_by_tf[timeframe] = read_candles(path, timeframe, now=now, include_flat=True)
+            candles_by_tf[timeframe] = [
+                candle for candle in source_candles_by_tf[timeframe]
+                if len({candle[k] for k in ("open", "high", "low", "close")}) > 1
+            ]
         except (ValueError, OSError) as exc:
             errors.append(f"{timeframe}: {exc}")
             candles_by_tf[timeframe] = []
+            source_candles_by_tf[timeframe] = []
 
     counts = {tf: len(rows) for tf, rows in candles_by_tf.items()}
+    flat_counts = {tf: len(source_candles_by_tf[tf]) - counts[tf] for tf in candles_by_tf}
     sufficient = all(counts[tf] >= REQUIREMENTS[tf] for tf in REQUIREMENTS)
     ranges = {}
     for tf, rows in candles_by_tf.items():
@@ -84,7 +92,7 @@ def audit_dataset(paths, now=None):
                 synchronized = False
 
     gap_counts = {}
-    for tf, rows in candles_by_tf.items():
+    for tf, rows in source_candles_by_tf.items():
         gaps = 0
         step = MINUTES[tf] * 60
         for previous, current in zip(rows, rows[1:]):
@@ -106,7 +114,8 @@ def audit_dataset(paths, now=None):
         "Gap estimates ignore closures of 24 hours or longer and do not model the full FX calendar.",
         "Dukascopy bid candles are not broker-specific executable prices.",
         "Passing this audit does not establish strategy profitability or predictive accuracy.",
-        "Repeated-close limits are conservative review triggers; flagged data needs source-level inspection, not automatic deletion.",
+        "Zero-range OHLC placeholders are excluded from usable research candles; original downloaded CSVs are retained as artifacts.",
+        "Repeated-close review thresholds apply to usable non-flat candles, not zero-range placeholders.",
     ]
     return {
         "status": "READY_FOR_HISTORICAL_ANALYSIS" if ready else "COLLECT_OR_REVIEW_DATA",
@@ -114,7 +123,8 @@ def audit_dataset(paths, now=None):
         "instrument": "EUR/USD",
         "price_side": "bid",
         "timeframes": {
-            tf: {"candle_count": counts[tf], "required_count": REQUIREMENTS[tf],
+            tf: {"candle_count": counts[tf], "excluded_zero_range_placeholder_count": flat_counts[tf],
+                 "required_count": REQUIREMENTS[tf],
                  "count_status": "SUFFICIENT" if counts[tf] >= REQUIREMENTS[tf] else "COLLECT_MORE",
                  **ranges.get(tf, {})}
             for tf in ("H4", "H1", "M15")
