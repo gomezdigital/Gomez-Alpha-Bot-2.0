@@ -61,6 +61,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run historical ingestion and audit regression tests
+        working-directory: v2
+        run: |
+          python -m unittest discover -s tests -p 'test_dukascopy_*.py' -v
+
       - name: Download Dukascopy bid candles for all three timeframes
         env:
           START: ${{ steps.dates.outputs.start }}
