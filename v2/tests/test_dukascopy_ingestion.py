@@ -1,5 +1,4 @@
 import csv
-import json
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -63,6 +62,19 @@ class DukascopyIngestionTests(unittest.TestCase):
         self.assertEqual(result["batches"], 3)
         self.assertEqual(result["status"], "DRY_RUN_VALIDATED")
 
+    def test_smoke_cap_limits_to_one_batch(self):
+        start = 1704067200000
+        rows = [[start + i * 900000, 1, 1.1, .9, 1.05] for i in range(205)]
+        path = self.make_csv(rows)
+        result = upload(path, "M15", "", "", dry_run=True, max_candles=10)
+        self.assertEqual(result["received_count"], 10)
+        self.assertEqual(result["batches"], 1)
+        self.assertEqual(result["max_candles_cap"], 10)
+
+    def test_rejects_smoke_cap_above_single_batch(self):
+        path = self.make_csv([[1704067200000, 1, 1.1, .9, 1.05]])
+        with self.assertRaisesRegex(ValueError, "between 1 and 100"):
+            upload(path, "M15", "", "", dry_run=True, max_candles=101)
 
     def test_dry_run_reports_and_excludes_flat_rows(self):
         start = 1704067200000
