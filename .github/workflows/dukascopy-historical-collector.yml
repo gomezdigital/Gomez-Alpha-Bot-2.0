@@ -14,7 +14,7 @@ on:
         default: ""
         type: string
       upload_to_supabase:
-        description: "Upload validated candles (requires deployed migration/function and GitHub secrets)"
+        description: "Upload a capped 10-candle M15 smoke test (never a bulk upload)"
         required: true
         default: false
         type: boolean
@@ -96,28 +96,38 @@ jobs:
             --m15 "../download/eurusd-m15-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv" \
             --output ../ingestion-reports/dataset-readiness.json
 
-      - name: Verify upload secrets are configured
+      - name: Verify ingestion secret is configured
         if: ${{ inputs.upload_to_supabase }}
         env:
           INGEST_TOKEN: ${{ secrets.GOMEZ_INGEST_TOKEN }}
         run: |
           if [ -z "$INGEST_TOKEN" ]; then
-            echo "::error::Add GOMEZ_INGEST_TOKEN to GitHub Actions secrets before enabling upload."
+            echo "::error::Add GOMEZ_INGEST_TOKEN to GitHub Actions secrets before enabling the smoke test."
             exit 1
           fi
 
-      - name: Upload validated history to provider-isolated Supabase storage
+      - name: Upload exactly 10 M15 candles to Supabase
         if: ${{ inputs.upload_to_supabase }}
         env:
           GOMEZ_INGEST_TOKEN: ${{ secrets.GOMEZ_INGEST_TOKEN }}
           SUPABASE_INGEST_URL: "https://hliwunnrjrzyhorekqwv.supabase.co/functions/v1/ingest-historical-market-data"
         run: |
-          for TF in M15 H1 H4; do
-            LOWER=$(echo "$TF" | tr '[:upper:]' '[:lower:]')
-            FILE="download/eurusd-$LOWER-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv"
-            python v2/scripts/ingest_dukascopy_history.py --timeframe "$TF" --csv "$FILE" \
-              > "ingestion-reports/$TF-upload.json"
-          done
+          FILE="download/eurusd-m15-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv"
+          python v2/scripts/ingest_dukascopy_history.py --timeframe M15 --csv "$FILE" --max-candles 10 \
+            > "ingestion-reports/M15-smoke-upload.json"
+
+      - name: Read back and compare the exact 10 M15 candles
+        if: ${{ inputs.upload_to_supabase }}
+        working-directory: v2
+        env:
+          GOMEZ_INGEST_TOKEN: ${{ secrets.GOMEZ_INGEST_TOKEN }}
+          SUPABASE_READ_URL: "https://hliwunnrjrzyhorekqwv.supabase.co/functions/v1/read-market-history"
+        run: |
+          python scripts/verify_dukascopy_history.py \
+            --timeframe M15 \
+            --csv "../download/eurusd-m15-bid-${{ steps.dates.outputs.start }}-${{ steps.dates.outputs.end }}.csv" \
+            --expected-count 10 \
+            > ../ingestion-reports/M15-smoke-readback.json
 
       - name: Upload raw data and ingestion reports
         if: always()
