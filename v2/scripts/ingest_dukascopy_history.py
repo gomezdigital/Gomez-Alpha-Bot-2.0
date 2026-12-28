@@ -27,7 +27,7 @@ def parse_timestamp(value):
     return parsed.astimezone(timezone.utc)
 
 
-def read_candles(path, timeframe, now=None):
+def read_candles(path, timeframe, now=None, include_flat=False):
     if timeframe not in INTERVAL_MINUTES:
         raise ValueError("Unsupported timeframe")
     now = now or datetime.now(timezone.utc)
@@ -53,6 +53,11 @@ def read_candles(path, timeframe, now=None):
                 raise ValueError(f"row {number}: OHLC values must be finite and positive")
             if prices["high"] < max(prices.values()) or prices["low"] > min(prices.values()):
                 raise ValueError(f"row {number}: invalid OHLC relationship")
+            # Dukascopy can emit zero-range placeholders during market closures.
+            # Keep them available for audit accounting, but never use them as
+            # research candles or upload them by default.
+            if len(set(prices.values())) == 1 and not include_flat:
+                continue
             candles.append({
                 "timestamp_utc": stamp.isoformat().replace("+00:00", "Z"),
                 **prices,
@@ -66,10 +71,12 @@ def read_candles(path, timeframe, now=None):
 
 
 def upload(path, timeframe, endpoint, token, dry_run=False, opener=urlopen):
-    candles = read_candles(path, timeframe)
+    source_candles = read_candles(path, timeframe, include_flat=True)
+    candles = [c for c in source_candles if len({c[k] for k in ("open", "high", "low", "close")}) > 1]
+    excluded_flat_count = len(source_candles) - len(candles)
     if not candles:
-        raise ValueError(f"No fully closed {timeframe} candles found")
-    totals = {"received_count": len(candles), "inserted_count": 0, "duplicate_count": 0, "batches": 0}
+        raise ValueError(f"No non-flat, fully closed {timeframe} candles found")
+    totals = {"received_count": len(candles), "excluded_flat_candle_count": excluded_flat_count, "inserted_count": 0, "duplicate_count": 0, "batches": 0}
     for offset in range(0, len(candles), MAX_BATCH):
         batch = candles[offset:offset + MAX_BATCH]
         body = json.dumps({
@@ -111,7 +118,7 @@ def upload(path, timeframe, endpoint, token, dry_run=False, opener=urlopen):
         "first_timestamp_utc": candles[0]["timestamp_utc"],
         "last_timestamp_utc": candles[-1]["timestamp_utc"],
         "price_side": "bid",
-        "limitations": ["Dukascopy bid candles are reference history, not broker execution prices."],
+        "limitations": ["Zero-range placeholder candles are excluded from research ingestion; raw CSV artifacts are retained.", "Dukascopy bid candles are reference history, not broker execution prices."],
     }
 
 
